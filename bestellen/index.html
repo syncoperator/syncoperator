@@ -4247,8 +4247,16 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
     $('helpLead').textContent = first ? 'Neu hier? Starte die kurze Tour – oder gleich den Bestell-Assistenten.' : 'Wähle ein Thema. CITITOOL zeigt dir die wichtigsten Stellen automatisch – ohne echte Buchungen.';
     $('helpList').innerHTML =
       `<button type="button" class="hitem prim" data-help="wiz"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 13l1.5 1.5L12 12M14 8.5h2.5M14 13.5h2.5M8 18h8"/></svg></span><span><b>Bestell-Assistent</b><small>Schritt für Schritt bestellen</small></span><span class="n">4 SCHRITTE</span></button>` +
-      `<button type="button" class="hitem" data-help="cabguide"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 9h16M4 15h16M10 6h4M10 12h4M10 18h4"/></svg></span><span><b>Anleitung: Schrank</b><small>Schubladen einrichten, drucken, Inventur · auch als A4</small></span><span class="n">12 SCHRITTE</span></button>` +
+      `<button type="button" class="hitem" data-help="guides"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/></svg></span><span><b>Anleitungen</b><small>Alle Bereiche Schritt für Schritt · auch als A4</small></span><span class="n">13 THEMEN</span></button>` +
       TOURS.filter(tourOk).map(t => `<button type="button" class="hitem" data-help="${t.id}"><span class="hi">${ICON[t.icon]}</span><span><b>${esc(t.title)}</b><small>${esc(t.desc)}</small></span><span class="n">${t.steps.length} STATIONEN</span></button>`).join('');
+    $('help').hidden = false;
+  }
+  function openGuides() {
+    $('helpTitle').textContent = 'Anleitungen';
+    $('helpLead').textContent = 'Thema antippen = Anleitung mit Bildern. Jede lässt sich als A4 drucken.';
+    $('helpList').innerHTML = `<button type="button" class="link" data-help="back" style="justify-self:start;margin-bottom:4px">← Hilfe</button>` +
+      CG_ORDER.map((k, i) => { const G = CG[k], n = G.steps().length; return `<button type="button" class="hitem" data-help="cg:${k}"><span class="hi" style="font:700 15px var(--f-mono,monospace)">${i + 1}</span><span><b>${esc(G.title.replace(/^Anleitung: /, ''))}</b><small>${esc(CG_DESC[k] || '')}</small></span><span class="n">${n} ${k === 'app' ? 'BEREICHE' : 'SCHRITTE'}</span></button>`; }).join('') +
+      `<button type="button" class="btn" data-help="cgall" style="margin-top:8px">Alle Anleitungen als A4 drucken</button>`;
     $('help').hidden = false;
   }
   function closeHelp() { $('help').hidden = true; lsSet('syncop_bestellliste_help_seen', '1'); }
@@ -4257,8 +4265,11 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   $('help').addEventListener('click', e => {
     if (e.target === $('help')) { closeHelp(); return; }
     const b = e.target.closest('[data-help]'); if (!b) return;
+    if (b.dataset.help === 'guides') { openGuides(); return; }
+    if (b.dataset.help === 'back') { openHelp(false); return; }
     closeHelp();
-    if (b.dataset.help === 'wiz') openWizard(); else if (b.dataset.help === 'cabguide') cgOpen(); else startTour(b.dataset.help);
+    if (b.dataset.help === 'cgall') { cgPrint(CG_ORDER); return; }
+    if (b.dataset.help === 'wiz') openWizard(); else if (b.dataset.help === 'cabguide') cgOpen('schrank'); else if (b.dataset.help.startsWith('cg:')) cgOpen(b.dataset.help.slice(3)); else startTour(b.dataset.help);
   });
 
   // ---- spotlight tour
@@ -6785,7 +6796,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
 .cg-v .dw{background:#fff;border-radius:4px;padding:3px 5px;display:flex;gap:4px;align-items:center}.cg-v .L{background:#111;color:#fff;border-radius:3px;padding:0 4px;font:700 9px "JetBrains Mono",monospace}
 .cg-v .in{border:1px solid #cfd2d8;background:#fff;border-radius:6px;padding:3px 6px}.cg-v .m{font-family:"JetBrains Mono",monospace}.cg-v .qr{width:26px;height:26px;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/6px 6px;border:2px solid #111;flex:none}
 .cg-v .red{color:#B42318}.cg-v .grn{color:#1a7f37}.cg-v .mut{color:#777}`;
-  function cgSteps() {
+  function cgSchrank() {
     const C = (n, cls = '') => Array.from({ length: n }, (_, i) => `<div class="c ${typeof cls === 'function' ? cls(i) : cls}"></div>`).join('');
     const G = (cols, inner) => `<div class="g" style="grid-template-columns:repeat(${cols},1fr)">${inner}</div>`;
     return [
@@ -6815,23 +6826,303 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
         `<div class="r hl" style="border-radius:7px;padding:4px"><span class="in">Reihe ▾</span><span class="in">2 ▾</span><span class="b">↑ nach hinten</span><span class="b">↓ nach vorne</span></div>` + G(6, C(6, 'f') + C(6, 'm'))],
     ];
   }
-  const cgCard = ([t, x, v], i) => `<div class="cg-s"><div class="cg-h"><span class="cg-n">${i + 1}</span><b>${t}</b></div><div class="cg-x">${x}</div><div class="cg-v">${v}</div></div>`;
-  function cgOpen() {
-    if (!$('cgSheet')) { document.body.insertAdjacentHTML('beforeend', `<div id="cgSheet" class="sheetbg pagey" hidden><div class="helpsheet" role="dialog" aria-modal="true" aria-label="Anleitung Schrank"><div class="row"><h2 class="grow" style="margin:0">Anleitung: Schrank</h2><button type="button" class="btn sm" id="cgPrint">A4 drucken</button><button type="button" class="x-btn" id="cgClose" aria-label="Schließen">×</button></div><div id="cgBody"></div></div></div>`);
-      $('cgClose').onclick = () => { $('cgSheet').hidden = true; document.body.style.overflow = ''; }; $('cgPrint').onclick = cgPrint; }
-    $('cgBody').innerHTML = `<style>${CG_CSS}#cgSheet .helpsheet{overflow:auto}#cgBody{max-width:900px;width:100%;margin:0 auto;padding:14px 16px 40px;display:grid;gap:12px}@media(min-width:760px){#cgBody{grid-template-columns:1fr 1fr}}</style>${cgSteps().map(cgCard).join('')}`;
+  function cgStation() {
+    const scr = (inner) => `<div style="background:#fff;border-radius:7px;padding:6px;display:grid;gap:5px">${inner}</div>`;
+    const chips = (a, on) => `<div class="r">${a.map(x => `<span class="b ${x === on ? 'bd' : ''}">${x}</span>`).join('')}</div>`;
+    return [
+      ['Station starten', 'Am Tablet: <em>Zahnrad → Ausgabestation → „Ausgabestation starten“</em>. Das Tablet bleibt an, die Kamera läuft dauernd. Beenden nur über das <em>Schloss</em> oben rechts (mit PIN, wenn eingerichtet).',
+        `<div class="r" style="justify-content:space-between;background:#111;color:#fff;border-radius:7px;padding:5px 7px"><b>WERKZEUGAUSGABE</b><span class="m">14:32</span><span>? &nbsp;⚠ &nbsp;<span class="hl" style="border-radius:4px;padding:0 3px"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></span></span></div><span class="b bd hl" style="text-align:center">Ausgabestation starten</span>`],
+      ['Etikett scannen', 'QR-Code oder Strichcode vom Etikett vor die Kamera halten. Die Station erkennt das Werkzeug sofort und zeigt es groß an.',
+        `<div class="r"><div style="flex:1;height:58px;border-radius:7px;background:#2b2d33;display:grid;place-items:center"><div class="qr" style="width:30px;height:30px;outline:2px solid #1a7f37;outline-offset:4px"></div></div><div style="flex:1"><b style="font-size:12px">Werkzeug scannen</b><br><span class="mut">QR-Code vom Etikett vor die Kamera halten</span></div></div>`],
+      ['Oder suchen', 'Etikett fehlt oder ist kaputt? Ins Suchfeld tippen: <em>CNMG, Ø8, Artikelnummer</em>. Darunter stehen die Werkzeuge, die <em>oft genommen</em> werden. <em>„Aus dem Schrank wählen“</em> zeigt die Schubladen.',
+        `<span class="in mut">⌕ Oder suchen: CNMG, Ø8, Artikelnummer …</span><span class="mut">OFT GENOMMEN</span><div class="g" style="grid-template-columns:repeat(4,1fr)">${['DCGT 11T3', 'LPNT 0703', 'Ø8 VHM', 'TC27'].map(x => `<span class="b" style="text-align:center;padding:7px 2px">${x}</span>`).join('')}</div><span class="b" style="text-align:center">Aus dem Schrank wählen</span>`],
+      ['Menge wählen', 'Auf <em>1, 2, 3, 4, 5, 10</em> tippen oder mit <em>− / +</em> einstellen. Nimmst du mehr als laut Bestand da ist, erscheint ein Hinweis – gebucht wird trotzdem.',
+        scr(`<b>LPNT 070304EN</b><span class="mut">⌂ A-1-6 · 15 STK</span><span class="mut">WIE VIELE?</span>${chips(['1', '2', '3', '4', '5', '10'], '2')}<div class="r" style="justify-content:center"><span class="b">−</span><b class="m" style="font-size:14px">2</b><span class="b">+</span></div>`)],
+      ['Wer nimmt?', 'Deinen <em>Namen antippen</em> oder unter „+ Anderer Name“ eintippen. Die <em>Maschine</em> ist optional. Ohne Namen geht es nicht weiter.',
+        scr(`<span class="mut">WER NIMMT?</span>${chips(['Roma', 'Alex', 'Dmitri', 'Jan'], 'Roma')}<span class="in mut">+ Anderer Name</span><span class="mut">MASCHINE (OPTIONAL)</span>${chips(['WT-250 1', 'WT-250 2'], '')}`)],
+      ['Entnehmen', '<em>„Entnehmen · 2 Stk“</em> drücken. Danach Häkchen und neuer Bestand. Vertippt? <em>„Rückgängig“</em> geht kurz danach. Ist der Bestand unter Minimum, erscheint <em>„Nachbestellung melden“</em>.',
+        scr(`<div class="r"><span class="b" style="flex:1;text-align:center">Abbrechen</span><span class="b bd hl" style="flex:2;text-align:center">Entnehmen · 2 Stk</span></div>`) + scr(`<b class="grn" style="font-size:12px">✓ Entnommen</b><span><b class="m">2 ×</b> LPNT 070304EN · Roma · Bestand jetzt <b class="m">13</b></span><div class="r"><span class="b">Rückgängig</span><span class="b bd">Fertig 8</span></div>`)],
+      ['Zurückgeben', 'Werkzeug wieder scannen – gibt es eine offene Entnahme, erscheint oben <em>„Zurückgeben“</em>. Entnahme wählen, Menge, dann den <em>Zustand</em>: <em>Neu</em> (zurück ins Lager), <em>Benutzt</em> oder <em>Defekt</em> (wird gemeldet).',
+        scr(`${chips(['Nehmen', 'Zurückgeben'], 'Zurückgeben')}<span class="mut">VON WELCHER ENTNAHME?</span><span class="b bd">Roma · 29.11. 09:14 · 2 Stk</span><div class="g" style="grid-template-columns:1fr 1fr"><span class="b" style="text-align:center">Neu · unbenutzt</span><span class="b" style="text-align:center">Benutzt</span></div><span class="b red" style="text-align:center;border-color:#F09595">⚠ Defekt / gebrochen</span>`)],
+      ['Problem melden', '<em>„Problem mit diesem Werkzeug“</em> oder das <em>⚠</em> oben. Grund antippen: <em>Fach leer, Bestand stimmt nicht, Werkzeug defekt, Falsches Etikett, Etwas anderes</em> → Werkzeug → Name → senden. Erscheint in der App unter „Probleme“.',
+        scr(`<b>Was ist los?</b><div class="g" style="grid-template-columns:1fr 1fr">${['Fach leer', 'Bestand stimmt nicht', 'Werkzeug defekt', 'Falsches Etikett'].map((x, i) => `<span class="b ${i === 0 ? 'hl' : ''}" style="text-align:center;padding:6px 2px">${x}</span>`).join('')}</div>`)],
+      ['Hilfe an der Station', 'Das <em>?</em> oben startet einen kurzen Rundgang direkt auf dem Bildschirm – dabei wird <em>nichts gebucht</em>. Nach jeder Buchung kehrt die Station von selbst zum Scannen zurück.',
+        `<div class="r" style="background:#111;color:#fff;border-radius:7px;padding:5px 7px;justify-content:space-between"><b>WERKZEUGAUSGABE</b><span><span class="hl" style="border-radius:4px;padding:0 4px">?</span> &nbsp;⚠ &nbsp;<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></span></div>` + scr(`<b>Etikett scannen</b><span class="mut">Halte das Etikett vor die Kamera …</span><div class="r"><span class="b">Zurück</span><span class="b bd">Weiter</span><span class="mut">1 / 5</span></div>`)],
+    ];
+  }
+  function cgInventur() {
+    const scr = (inner) => `<div style="background:#fff;border-radius:7px;padding:6px;display:grid;gap:5px">${inner}</div>`;
+    const sc = (b, s, n, hl) => `<div class="r ${hl ? 'hl' : ''}" style="background:#fff;border:1px solid #cfd2d8;border-radius:7px;padding:5px 7px;justify-content:space-between"><span><b>${b}</b><br><span class="mut m" style="font-size:8.5px">${s}</span></span><b class="m">${n}</b></div>`;
+    return [
+      ['Inventur öffnen', '<em>Ausgabe → Inventur</em> (nur Admin). Gezählt wird in der App – der neue Bestand wird gebucht, alte Werte bleiben im Verlauf.',
+        `<div class="r"><span class="b" style="flex:2;padding:8px">Ausgeben →</span></div><div class="r"><span class="b" style="flex:1;padding:7px">+ Zugang</span><span class="b hl" style="flex:1;padding:7px">= Inventur<br><span class="mut m" style="font-size:8px">ZÄHLEN · LISTE</span></span></div>`],
+      ['Was zählen?', 'Auswahl wählen: <em>Alles zählen</em> (nach Lagerort sortiert), <em>Lange nicht gezählt</em>, <em>Bestand noch offen</em>, <em>Abweichung zu BIOS</em>, <em>Unter Minimum</em> – oder einen <em>Lagerort</em> bzw. eine Schublade.',
+        sc('Alles zählen', 'NACH LAGERORT SORTIERT', 108, 1) + sc('Lange nicht gezählt', 'ÄLTER ALS 90 TAGE', 23) + sc('Abweichung zu BIOS', 'BIOS-BESTAND', 7) + sc('⌂ A-1', 'LAGERORT', 6)],
+      ['Einzeln oder Liste', 'Oben umschalten: <em>Einzeln</em> = ein Werkzeug pro Bildschirm, groß mit Foto. <em>Liste</em> = alle Werkzeuge eines Ortes untereinander mit Ziffernblock – schneller bei vielen kleinen Teilen.',
+        `<div class="g" style="grid-template-columns:1fr 1fr"><span class="b bd" style="text-align:center">Einzeln</span><span class="b" style="text-align:center">Liste</span></div>` + scr(`<div class="r" style="justify-content:space-between"><span class="m">⌂ A-1-6</span><span>LPNT 0703</span><span class="mut">soll 15</span><b class="m">15</b><span class="grn">✓</span></div><div class="r" style="justify-content:space-between"><span class="m">⌂ A-1-5</span><span>LPNT 0803</span><span class="mut">soll 18</span><b class="m">–</b><span class="b" style="padding:0 5px">✓</span></div>`)],
+      ['Zählen', 'Es steht der <em>Soll</em>-Bestand. Stimmt er: <em>„✓ Stimmt“</em>. Sonst <em>Zahl antippen</em> = Ziffernblock, oder <em>− / +</em>, oder auf der Zahl <em>wischen</em>. Darunter sofort: <em>„+2 zum Bestand“</em> oder <em>„✓ passt“</em>.',
+        scr(`<span class="m mut">⌂ A-1-6 · 4 GEZÄHLT</span><b>LPNT 070304EN AM4130</b><div class="r"><span class="b">SOLL 15</span><span class="b">MIN 5</span></div><div class="r" style="justify-content:center;gap:14px"><span class="b" style="font-size:14px">−</span><b class="m" style="font-size:22px">13</b><span class="b" style="font-size:14px">+</span></div><span class="red m" style="text-align:center">−2 ZUM BESTAND</span>`)],
+      ['Weiter, später, zurück', '<em>„Weiter“</em> bucht die Zahl und geht zum nächsten. <em>„Später“</em> überspringt ohne zu buchen. <em>←</em> geht eins zurück. Mit dem <em>Scan-Knopf</em> oben springst du direkt zum Werkzeug vom Etikett.',
+        `<div class="r"><span class="b">←</span><span class="b">Später</span><span class="b bd" style="flex:1;text-align:center">Weiter<br><span style="font-size:8px;opacity:.7">BESTAND = 13</span></span></div><div class="r"><span class="b hl">⌗ Scan</span><span class="mut">Etikett scannen = Werkzeug finden</span></div>`],
+      ['Pause und fortsetzen', 'Mittendrin aufhören? Einfach <em>schließen</em> – die Inventur wird pausiert. Beim nächsten Öffnen oben <em>„Fortsetzen“</em>. Schon Gezähltes ist bereits gebucht.',
+        `<div class="r" style="background:#FAEEDA;border-radius:7px;padding:6px;justify-content:space-between"><span><b>Inventur pausiert</b><br><span class="mut">Alles zählen · 41 von 108 gezählt</span></span><span class="b bd">Fortsetzen</span></div>`],
+      ['Ergebnis', 'Am Ende: <em>gezählt / passt / geändert</em> und die Liste aller Änderungen (alt → neu). Falsch gezählt? <em>„Alles zurück“</em> nimmt die ganze Runde zurück.',
+        `<div class="g" style="grid-template-columns:1fr 1fr 1fr">${[[108, 'GEZÄHLT'], [99, 'PASST'], [9, 'GEÄNDERT']].map(([v, l]) => `<div style="background:#fff;border-radius:6px;padding:5px;text-align:center"><b class="m" style="font-size:14px">${v}</b><br><span class="mut" style="font-size:8px">${l}</span></div>`).join('')}</div>` + scr(`<div class="r" style="justify-content:space-between"><span>LPNT 070304EN</span><span class="m">15 → 13</span><b class="red m">−2</b></div><div class="r" style="justify-content:space-between"><span>DCGT 11T304</span><span class="m">NEU → 20</span><b class="m">=20</b></div>`)],
+      ['Danach in BIOS', 'BIOS kann nichts importieren – Änderungen werden von Hand übertragen. <em>Bibliothek → Bestand</em> zeigt App und BIOS nebeneinander, <em>Für BIOS</em> sammelt, was einzutragen ist. Pro Schublade gibt es <em>Schrank → ⋯ → Inventur</em> und die <em>Liste für BIOS / Inventur</em> zum Ausdrucken.',
+        `<div class="r"><span class="b">Werkzeuge</span><span class="b bd">Bestand</span><span class="b">Schrank</span></div>` + scr(`<div class="r" style="justify-content:space-between"><span class="mut m">ART.-NR.</span><span class="mut m">APP</span><span class="mut m">BIOS</span><span class="mut m">DIFF.</span></div><div class="r" style="justify-content:space-between"><span class="m">2200502152</span><span class="m">13</span><span class="m">15</span><b class="red m">−2</b></div>`)],
+    ];
+  }
+  function cgBios() {
+    const scr = (inner) => `<div style="background:#fff;border-radius:7px;padding:6px;display:grid;gap:5px">${inner}</div>`;
+    const tile = (n, l, on, w) => `<div style="background:${on ? '#111' : '#fff'};color:${on ? '#fff' : '#111'};border:1px solid #cfd2d8;border-radius:7px;padding:4px 5px"><b class="m" style="font-size:12px;color:${on ? '#fff' : w ? '#C2410C' : '#111'}">${n}</b><br><span style="font-size:8px">${l}</span></div>`;
+    const row = (nr, name, sub, q, chk) => `<div class="r" style="justify-content:space-between;border-top:1px solid #e1e2e6;padding-top:4px"><span style="width:11px;height:11px;border:1.5px solid #111;border-radius:3px;display:grid;place-items:center;font-size:8px;flex:none">${chk ? '✓' : ''}</span><span style="flex:1"><b class="m">${nr}</b><br>${name}<br><span class="mut">${sub}</span></span><b class="m ${q < 0 ? 'red' : 'grn'}" style="font-size:12px">${q > 0 ? '+' : ''}${q}</b></div>`;
+    return [
+      ['Wozu „Für BIOS“?', 'BIOS kann nichts importieren. Die App <em>sammelt alles</em>, was du von Hand in BIOS eintragen musst: Buchungen, neue Artikel, geänderte Stammdaten, fehlende Angaben. Eingetragen → <em>abhaken</em> → verschwindet.',
+        `<div class="r" style="justify-content:center;gap:8px"><span class="b">App</span><span class="mut">→ sammelt →</span><span class="b bd">Für BIOS</span><span class="mut">→ du trägst ein →</span><span class="b">BIOS</span></div>` + scr(row('2200502152', 'LPNT 070304EN', 'Ausgabe −2 · seit 27.11.', -2, 0))],
+      ['Öffnen', '<em>Zahnrad → Für BIOS</em>. Der Knopf zeigt, wie viel offen ist („Für BIOS · 12 offen“). Im <em>Bericht</em> steht dasselbe oben als „BIOS: 12 offen ›“.',
+        `<div class="r"><span class="b">⚙ Einstellungen</span><span class="mut">→</span><span class="b bd hl">Für BIOS · 12 offen</span></div><div class="r"><span class="b" style="flex:1">BIOS: <b>12 offen</b> ›</span><span class="mut">(im Bericht)</span></div>`],
+      ['Zuerst: BIOS-Excel laden', 'Damit die App BIOS kennt, den <em>BIOS-Katalog als Excel</em> laden: <em>Zahnrad → Daten sichern → Excel ↑ Import</em>. Dann kennt sie Nummern, Bezeichnungen, Hersteller, Lagerorte und Bestand. <em>Regelmäßig neu laden</em> – so prüft die App, ob alles angekommen ist.',
+        `<div class="r"><span class="b">BIOS-Export.xlsx</span><span class="mut">→</span><span class="b bd">Excel ↑ Import</span></div>` + scr(`<span class="grn">✓ 1.284 Artikel · BIOS-Bestand übernommen</span><span class="mut">Stand 29.11.2026</span>`)],
+      ['Die Kacheln', 'Oben die Übersicht. <em>Orange Zahl</em> = hier gibt es Arbeit. Kachel antippen = nur diese Sachen zeigen. <em>Alle</em> zeigt alles untereinander.',
+        `<div class="g" style="grid-template-columns:repeat(4,1fr)">${tile(14, 'Alle', 1)}${tile(9, 'Direkt eintragbar')}${tile(2, 'Ohne Artikel-Nr.', 0, 1)}${tile(1, 'NEU anlegen', 0, 1)}${tile(3, 'Stammdaten')}${tile(5, 'Unvollständig', 0, 1)}${tile('–', 'Abweichungen')}</div>`],
+      ['Buchungen eintragen', '<em>Direkt eintragbar</em>: alle Buchungen seit dem letzten Übertrag, <em>pro Artikel zusammengefasst</em> (Ausgabe, Eingang, Inventur, Rückgabe → eine Summe). <em>Nummer antippen = kopiert</em> → in BIOS einfügen, Menge buchen → <em>Haken</em>.',
+        scr(row('2200502152', 'LPNT 070304EN', 'Ausgabe −5 · Eingang +10', 5, 0) + row('2244020763', 'HSA 1212R-SA2402', 'Inventur −1 · Bestand jetzt 2', -1, 1))],
+      ['Ohne Artikelnummer', 'Die Karte hat keine BIOS-Nummer. Hat die App einen <em>Treffer im BIOS-Katalog</em>, steht er grün da → <em>„Übernehmen“</em>. Sonst Nummer selbst eintragen. Danach rutscht die Buchung zu „Direkt eintragbar“.',
+        scr(`<span class="red" style="font-weight:700">ohne Artikelnummer</span><b>REIBAHLE Ø1,86</b><div style="background:#EAF3DE;color:#27500A;border-radius:6px;padding:4px">Im BIOS-Katalog: <b class="m">2203081500</b> <span class="b">Übernehmen</span></div><div class="r"><span class="in mut" style="flex:1">BIOS-Nr. eintragen</span><span class="b bd">Übernehmen</span></div>`)],
+      ['NEU anlegen', 'Karten mit <em>NEU-Nummer</em> gibt es in BIOS noch nicht. Die App zeigt alle Felder zum <em>Kopieren</em>: Bezeichnung (BEZ_1 max. 30 Zeichen), KB, Hersteller, Herst.-Nr., Gruppe. In BIOS anlegen → neue <em>BIOS-Nr. eintragen</em> → Übernehmen. Etikett neu drucken.',
+        scr(`<div class="r"><span class="b" style="background:#FAEEDA;border-color:#EF9F27">NEU</span><b class="m">NEU-0007</b></div><div class="r" style="justify-content:space-between"><span class="mut">Bezeichnung</span><span class="m" style="border-bottom:1px dashed #999">VHM BOHRER 5XD Ø7,2</span></div><div class="r" style="justify-content:space-between"><span class="mut">Hersteller</span><span class="m" style="border-bottom:1px dashed #999">SUMITOMO</span></div><div class="r"><span class="in mut" style="flex:1">BIOS-Nr. eintragen</span><span class="b bd">Übernehmen</span></div>`)],
+      ['Stammdaten ändern', 'Bezeichnung, Kategorie (KB), Hersteller oder <em>Lagerort</em> in der App anders als in BIOS. „Neu kopieren“ → in BIOS ändern → <em>Haken</em>. Der nächste BIOS-Excel prüft nach: steht es noch falsch drin, kommt der Punkt wieder.',
+        scr(`<div class="r" style="justify-content:space-between"><b class="m">2200502153</b><span class="b">LAGERORT</span></div><span>Lagerort „F3“ → „A-1-5“</span><div class="r"><span class="b">Neu kopieren</span><span class="mut">dann in BIOS ändern → ☑</span></div>`)],
+      ['Unvollständige Karte', 'Es fehlt z. B. <em>Hersteller</em> oder <em>Lagerort</em>. Direkt antippen: Vorschlag <em>„Aus BIOS: …“</em> oder einer der häufigsten Werte – oder <em>„Karte ergänzen ›“</em>. Nach dem Speichern bist du wieder hier.',
+        scr(`<b>DCGT 11T304FN-ALU</b><span class="red">Fehlt: Hersteller</span><span class="mut m" style="font-size:8px">HERSTELLER</span><div class="r"><span class="b" style="color:#C2410C;border-color:#C2410C">Aus BIOS: ISCAR</span><span class="b">Sandvik</span><span class="b">Kyocera</span></div><span class="b bd" style="text-align:center">Karte ergänzen ›</span>`)],
+      ['Abweichungen prüfen', '<em>„Bestand mit BIOS-Excel abgleichen“</em> → BIOS-Bestandsliste laden. Die App zeigt, wo App und BIOS <em>nicht gleich</em> sind. Stimmt BIOS schon, werden passende Buchungen <em>automatisch abgehakt</em>.',
+        `<div class="r" style="border:1px dashed #999;border-radius:7px;padding:5px;justify-content:space-between"><span><b>Bestand mit BIOS-Excel abgleichen</b><br><span class="mut">BIOS-Bestandsliste laden → Abweichungen zeigen</span></span><span>›</span></div>` + scr(`<div class="r" style="justify-content:space-between"><span class="m">2200502152</span><span>App <b class="m">13</b></span><span>BIOS <b class="m">15</b></span><b class="red m">−2</b></div>`)],
+      ['Suchen, filtern, drucken', 'Suchfeld: Nummer oder Bezeichnung. Filter-Knopf: <em>Art</em> (Ausgabe, Eingang …), <em>Wann</em>, <em>Sortierung</em>. Unten: <em>Drucken</em> = Liste zum Abarbeiten am BIOS-PC, <em>Excel</em>, und <em>„✓ Alle abhaken“</em>.',
+        `<div class="r"><span class="in mut" style="flex:1">Suchen: Nummer, Bezeichnung</span><span class="b">≡</span></div><div class="g" style="grid-template-columns:1fr 1fr 1fr"><span class="in">Alle Arten ▾</span><span class="in">Diese Woche ▾</span><span class="in">Nach Nummer ▾</span></div><div class="r" style="border-top:1px solid #cfd2d8;padding-top:5px"><b>9</b> Buchungen<span style="flex:1"></span><span class="b">Drucken</span><span class="b">Excel</span><span class="b bd">✓ Alle abhaken</span></div>`],
+      ['So verlierst du nicht den Überblick', '<em>1.</em> Feste Zeit, z. B. jeden Freitag. <em>2.</em> Reihenfolge: NEU anlegen → Ohne Artikel-Nr. → Direkt eintragbar → Stammdaten → Unvollständig. <em>3.</em> Immer <em>erst in BIOS speichern, dann Haken</em>. <em>4.</em> „Alle abhaken“ nur, wenn wirklich alles drin ist. <em>5.</em> Danach BIOS-Excel neu laden → Abweichungen = 0? Fertig.',
+        `<div style="display:grid;gap:3px">${['NEU anlegen', 'Ohne Artikel-Nr.', 'Direkt eintragbar', 'Stammdaten', 'Unvollständig', 'BIOS-Excel neu laden → Abweichungen 0'].map((x, i) => `<div class="r" style="background:#fff;border-radius:6px;padding:3px 6px"><span class="cg-n" style="width:16px;height:16px;font-size:9px">${i + 1}</span><b>${x}</b></div>`).join('')}</div><span class="mut">Kontrolle: unten „Heute eingetragen“ – Haken entfernen = zurück in „Offen“.</span>`],
+    ];
+  }
+  function cgMore() {
+    const W = i => `<div style="background:#fff;border-radius:7px;padding:6px;display:grid;gap:5px">${i}</div>`;
+    const ch = (a, on) => `<div class="r">${a.map(x => `<span class="b ${x === on ? 'bd' : ''}">${x}</span>`).join('')}</div>`;
+    const big = (t, s, hl) => `<div class="${hl ? 'hl' : ''}" style="background:#fff;border:1px solid #cfd2d8;border-radius:7px;padding:6px 8px"><b style="font-size:12px">${t}</b><br><span class="mut m" style="font-size:8px">${s}</span></div>`;
+    const kv = (a, b, c) => `<div class="r" style="justify-content:space-between;border-top:1px solid #eee;padding-top:3px"><span>${a}</span><span class="m">${b}</span>${c ? `<b class="m">${c}</b>` : ''}</div>`;
+    return {
+      ausgabe: [
+        ['Ausgabe öffnen', 'Unten <em>Ausgabe</em>. Drei große Knöpfe: <em>Ausgeben</em> (Werkzeug nehmen), <em>Zugang</em> (Ware einbuchen), <em>Inventur</em> (zählen). Darunter: Aus dem Schrank wählen, Direkt buchen, Lager und letzte Buchungen.',
+          big('Ausgeben →', 'SCANNEN · MENGE · WER · MASCHINE', 1) + `<div class="g" style="grid-template-columns:1fr 1fr">${big('+ Zugang', 'EINBUCHEN')}${big('= Inventur', 'ZÄHLEN · LISTE')}</div>`],
+        ['Welches Werkzeug?', '<em>Etikett scannen</em> (QR oder Strichcode) – oder suchen: Name, Ø, Artikelnummer. Unten stehen die <em>zuletzt</em> benutzten. Unbekannter Code? Über „Direkt buchen“ zuordnen.',
+          W(`<b>Welches Werkzeug?</b><div class="r"><span class="b bd">⌗ Scannen</span><span class="in mut" style="flex:1">Suchen: CNMG, Ø8 …</span></div><span class="mut m" style="font-size:8px">ZULETZT</span>${ch(['DCGT 11T3', 'LPNT 0703', 'Ø8 VHM'])}`)],
+        ['Wie viele?', 'Menge antippen oder mit − / + einstellen. Oben siehst du <em>Bestand jetzt</em> und – wenn eingerichtet – wo das Werkzeug im <em>Schrank</em> liegt.',
+          W(`<b>Wie viele nimmst du?</b><span class="mut">LPNT 070304EN · BESTAND JETZT 15</span>${ch(['1', '2', '3', '5', '10'], '2')}`)],
+        ['Wer und welche Maschine?', 'Namen antippen (oder „Neuer Name“). Danach die <em>Maschine</em> wählen – oder „Ohne“. So weiß der Bericht später, wer wofür was verbraucht.',
+          W(`<b>Wer nimmt?</b>${ch(['Roma', 'Alex', 'Jan', '+ Neuer Name'], 'Roma')}<b>Für welche Maschine?</b>${ch(['WT-250 RO', 'WT-250 RU', 'Ohne'], 'WT-250 RO')}`)],
+        ['Gebucht', 'Fertig: <em>Ausgegeben</em> mit neuem Bestand. Falsch? <em>Rückgängig</em>. Gleich noch eins? <em>„Noch eins →“</em>. Unter Minimum: <em>„Bestellen ↗“</em> setzt es auf die Bestellliste.',
+          W(`<b class="grn">✓ Ausgegeben</b><span>2 × LPNT 070304EN · Roma · WT-250 RO</span><span class="m">BESTAND JETZT 13</span><div class="r"><span class="b">Rückgängig</span><span class="b">Noch eins →</span><span class="b bd">Fertig</span></div>`)],
+        ['Zugang einbuchen', '<em>Zugang</em>: Was kommt rein? → Wie viele? → Wer bucht ein? Der Bestand steigt. Ware aus einer <em>Bestellung</em>? Besser über Bestellen → Unterwegs → Wareneingang, dann wird die Bestellung gleich abgehakt.',
+          W(`<b>Was kommt rein?</b><span class="in">DCGT 11T304</span><b>Wie viele kommen rein?</b>${ch(['5', '10', '20', '50'], '10')}<b class="grn">✓ Eingebucht · ZUGANG +10</b>`)],
+        ['Direkt buchen', 'Für viele Buchungen hintereinander: <em>Direkt buchen</em> mit Serienscan oder Handscanner. Art wählen (Ausgabe, Zugang, Inventur), dann einfach scannen – jede Zeile wird sofort gebucht.',
+          `<div class="r"><span class="b bd">Ausgabe</span><span class="b">Zugang</span><span class="b">Inventur</span></div>` + W(`<span class="mut">Strichcode oder QR mit der Kamera</span>${kv('LPNT 070304EN', '−1')}${kv('DCGT 11T304', '−2')}`)],
+        ['Lager und Verlauf', '<em>Lager</em> zeigt den Bestand, <em>Wichtig</em> filtert, was knapp ist. <em>Letzte Buchungen</em> zeigt jede Ausgabe und jeden Zugang; „Bericht &amp; Export ↗“ führt zum Bericht.',
+          W(`<div class="r"><span class="b bd">Wichtig</span><span class="b">Alle</span></div>${kv('HSS Bohrer Ø0,8', '2 / Min 5', '!')}${kv('TC27 Halter', '0 / Min 1', '!')}`)],
+      ],
+      bestellen: [
+        ['Startseite', '<em>Start</em> zeigt, was zu tun ist: was auf der Liste steht, was <em>bald nachbestellt</em> werden sollte, was <em>unterwegs</em> ist. Kacheln antippen = direkt dorthin.',
+          `<div class="g" style="grid-template-columns:1fr 1fr">${big('Auf der Liste ›', '3 POSITIONEN')}${big('Unterwegs ›', '2 BESTELLUNGEN')}</div>` + W(`<span class="mut m" style="font-size:8px">BALD NACHBESTELLEN</span>${kv('HSS Bohrer Ø0,8', '2/5')}`)],
+        ['Am Regal: scannen &amp; bestellen', '<em>Bestellen → Scannen &amp; bestellen</em>: Etikett scannen, Menge – fertig. Das Werkzeug steht auf der Bestellliste. Ideal beim Rundgang am Regal.',
+          `${big('Scannen &amp; bestellen', 'AM REGAL SCANNEN', 1)}${big('Aus Liste bestellen', 'SCHRITT FÜR SCHRITT')}`],
+        ['Bestell-Assistent', '<em>Aus Liste bestellen</em> (oder + → Neue Bestellung): 4 Schritte – <em>Werkzeuge antippen</em> (auch mehrere), <em>Mengen</em> mit Zeichnung / Auftrag, <em>Empfänger</em>, dann <em>Übersicht und senden</em>.',
+          W(`<span class="mut m" style="font-size:8px">BESTELL-ASSISTENT · 2 / 4</span><b>Wie viele?</b>${ch(['1', '2', '5', '10'], '5')}<span class="in mut">Zeichnung / Auftrag</span><div class="r"><span class="b">← Zurück</span><span class="b bd">Weiter →</span></div>`)],
+        ['Liste prüfen', '<em>Zu bestellen</em>: alle Positionen mit Menge, „Gebraucht bis“ und Zeichnung / Auftrag. Antippen = Menge oder Angaben ändern. Noch nichts ist gesendet – die Liste ist ein Entwurf.',
+          W(`<b>Zu bestellen · 3</b>${kv('LPNT 070304EN', '10 Stk')}${kv('HSS Bohrer Ø0,8', '5 Stk')}${kv('TC27 Halter', '1 Stk')}`)],
+        ['Senden', '<em>Senden</em> → Vorschau → <em>E-Mail mit PDF</em>, <em>PDF mit Fotos</em> oder <em>Text kopieren</em>. Danach fragt die App: „Wurde die Bestellung abgeschickt?“ → <em>Ja, gesendet</em>. Erst dann wandert sie zu „Unterwegs“.',
+          `<div class="r"><span class="b bd">E-Mail mit PDF</span><span class="b">PDF mit Fotos</span><span class="b">Text kopieren</span></div>` + W(`<b>Wurde die Bestellung abgeschickt?</b><div class="r"><span class="b">Nein</span><span class="b bd">Ja, gesendet</span></div>`)],
+        ['Unterwegs und Erinnerung', 'Gesendete Bestellungen warten unter <em>Unterwegs</em>. Dauert es zu lange: <em>Erinnerung senden</em> (oder „Als erinnert markieren“, wenn du angerufen hast).',
+          W(`<b>Bestellung 29.11.</b><span class="mut">3 Positionen · seit 5 Tagen</span><div class="r"><span class="b">Erinnerung senden</span><span class="b bd">Wareneingang</span></div>`)],
+        ['Wareneingang', 'Ware da? Bestellung öffnen → <em>Wareneingang</em>. Pro Position die <em>erhaltene Menge</em>. Fehlt etwas, bleibt der Rest offen und wird weiter erwartet. <em>Einbuchen</em> erhöht den Bestand.',
+          W(`${kv('LPNT 070304EN', 'Bestellt 10', '10 ✓')}${kv('HSS Bohrer Ø0,8', 'Bestellt 5', '3')}<span class="mut">Rest 2 bleibt offen und wird weiter erwartet</span><span class="b bd" style="text-align:center">Einbuchen</span>`)],
+        ['Archiv', '<em>Mehr → Archiv</em>: jede gesendete Bestellung mit Nummer, Datum und Empfänger. Oben suchen, antippen = öffnen.',
+          W(`${kv('Bestellung 22.11.', 'geliefert', '✓')}${kv('Bestellung 15.11.', 'teilweise', '2/3')}`)],
+        ['Wer darf was?', 'Mit <em>Rechten</em> (Zahnrad → Zugriff) legt der Admin fest, was Werker dürfen: <em>Bedarf melden</em> (auf die Liste setzen), <em>Bestellungen senden</em>, <em>Wareneingang</em>. Alles andere nur mit Admin-PIN.',
+          W(`${kv('Bedarf melden', '', '✓')}${kv('Bestellungen senden', '', '–')}${kv('Wareneingang', '', '✓')}`)],
+      ],
+      bibliothek: [
+        ['Bibliothek öffnen', 'Unten <em>Bibliothek</em>. Drei Reiter: <em>Werkzeuge</em> (alle Karten nach Typ), <em>Bestand</em> (App und BIOS nebeneinander) und <em>Schrank</em> (Schubladen).',
+          `<div class="r"><span class="b bd">Werkzeuge</span><span class="b">Bestand</span><span class="b">Schrank</span></div><div class="g" style="grid-template-columns:repeat(3,1fr)">${['Wendeplatten', 'Bohrer', 'Halter', 'Fräser', 'Reibahlen', 'Sonstiges'].map(x => `<span class="b" style="text-align:center;padding:7px 2px">${x}</span>`).join('')}</div>`],
+        ['Finden', 'Typ antippen oder oben <em>suchen</em>: Name, Ø, Artikelnummer – Leerzeichen sind egal. <em>Sortieren</em> nach Lagerort, Name, Bestand, neu angelegt oder zuletzt gezählt.',
+          `<span class="in mut">⌕ CNMG 1204, Ø8, 2200502…</span><div class="r"><span class="mut m" style="font-size:8px">SORTIEREN</span>${ch(['Lagerort', 'Name', 'Bestand'], 'Lagerort')}</div>`],
+        ['Neues Werkzeug', '<em>Neues Werkzeug</em> startet den <em>Werkzeug-Assistenten</em>. Er fragt nur, was zum Typ passt (z. B. bei Bohrern Ø und Länge). Mit Foto vom Etikett liest die App Angaben ab – immer kontrollieren.',
+          W(`<span class="mut m" style="font-size:8px">WERKZEUG-ASSISTENT</span><b>Was für ein Werkzeug?</b>${ch(['Wendeplatte', 'Bohrer', 'Halter'], 'Bohrer')}<div class="r"><span class="b">📷︎ Foto vom Etikett</span><span class="b bd">Weiter →</span></div>`.replace('📷︎ ', ''))],
+        ['Die Karte', 'Karte antippen: Foto, Bezeichnung, <em>Artikelnummer (BIOS)</em>, Hersteller, Maße, <em>Lagerort</em>, <em>Bestand</em> und <em>Minimum</em>. Fällt der Bestand unter Minimum, meldet die App „bald nachbestellen“.',
+          W(`<b>LPNT 070304EN AM4130</b>${kv('Artikel-Nr.', '2200502152')}${kv('Lagerort', 'A-1-6')}${kv('Bestand / Min', '15 / 5')}`)],
+        ['Unvollständige Karten', 'Filter <em>Unvollständig</em> zeigt Karten, denen etwas fehlt (z. B. Hersteller, Lagerort). Was „vollständig“ heißt, legst du im Zahnrad unter <em>Karten &amp; Suche</em> fest.',
+          W(`<b>DCGT 11T304FN</b><span class="red">Fehlt: Hersteller · Lagerort</span><span class="b bd" style="text-align:center">Karte ergänzen ›</span>`)],
+        ['Bestand: App und BIOS', 'Reiter <em>Bestand</em>: App-Bestand und <em>BIOS-Bestand</em> nebeneinander – was stimmt, was abweicht, was noch nie gezählt wurde. Auch Katalogartikel ohne Karte. Druckbar als Zählliste.',
+          W(`<div class="r" style="justify-content:space-between"><span class="mut m">ART.-NR.</span><span class="mut m">APP</span><span class="mut m">BIOS</span></div>${kv('2200502152', '13 · 15', '−2')}${kv('2200502153', '18 · 18', '✓')}`)],
+        ['Mehrere auf einmal ändern', '<em>Auswählen</em>: Karten antippen und gemeinsam einen <em>Lagerort</em> oder <em>Typ</em> setzen – z. B. alle Wendeplatten einer Schublade.',
+          W(`<div class="r"><span class="b bd">3 ausgewählt</span><span class="b">Lagerort setzen</span><span class="b">Typ setzen</span></div>`)],
+      ],
+      etiketten: [
+        ['Etiketten öffnen', '<em>+ → Etiketten drucken</em> (oder in der Bibliothek „Etiketten“). Du kannst Werkzeuge, <em>Lagerorte / Fächer</em> und <em>Sets</em> beschriften.',
+          W(`<span class="mut m" style="font-size:8px">INHALT</span>${ch(['Werkzeuge', 'Lagerorte · Fächer', 'Sets'], 'Werkzeuge')}`)],
+        ['Werkzeuge antippen', 'Werkzeuge in der Liste antippen – oder suchen. Die Auswahl bleibt gespeichert, bis du druckst. Pro Werkzeug kannst du die <em>Anzahl</em> Etiketten wählen.',
+          W(`${kv('☑ LPNT 070304EN', '× 2')}${kv('☑ DCGT 11T304', '× 1')}${kv('☐ TC27 Halter', '')}`)],
+        ['Größe und Code', '<em>Größe</em>: Klein 48 × 25, Mittel 64 × 34, Groß 97 × 45 mm. <em>QR-Code</em> und/oder <em>Strichcode</em>, auf Wunsch mit Symbol. Der QR öffnet beim Scannen direkt die Ausgabe dieses Werkzeugs.',
+          W(`<span class="mut m" style="font-size:8px">GRÖSSE</span>${ch(['Klein', 'Mittel', 'Groß'], 'Mittel')}${ch(['QR-Code', 'Strichcode'], 'QR-Code')}`)],
+        ['Drucken', '<em>Druck</em>: <em>A4 zum Ausschneiden</em> (normaler Drucker) oder <em>Etikettendrucker</em> (ein Etikett pro Seite). Dann <em>Vorschau &amp; Drucken</em>.',
+          `<div class="r" style="background:#fff;border-radius:6px;padding:5px"><div class="qr"></div><span><b>LPNT 070304EN</b><br><span class="m mut" style="font-size:8px">2200502152 · A-1-6</span></span></div>${ch(['A4 zum Ausschneiden', 'Etikettendrucker'], 'A4 zum Ausschneiden')}<span class="b bd" style="text-align:center">Vorschau &amp; Drucken</span>`],
+        ['Tipps', 'Etikett <em>neu drucken</em>, wenn sich die Artikelnummer ändert (z. B. nach NEU → BIOS-Nr.). Für Schubladen gibt es im <em>Schrank</em> eigene Pläne, QR-Codes und Mini-QR für kleine Boxen.',
+          W(`<span>NEU-0007 → <b class="m">2203081500</b></span><span class="red">Etikett neu drucken</span>`)],
+      ],
+      probleme: [
+        ['Was landet hier?', '<em>Probleme</em> sammelt Meldungen von der <em>Ausgabestation</em> (Fach leer, Bestand stimmt nicht, Werkzeug defekt, falsches Etikett), Hinweise zu <em>Stammdaten</em> und Auffälligkeiten.',
+          W(`${kv('FACH LEER', 'HSS Ø0,8')}${kv('WERKZEUG DEFEKT', 'DCGT 11T3')}${kv('FALSCHES ETIKETT', 'TC27')}`)],
+        ['Filtern', 'Oben: <em>Offen</em>, <em>Erledigt</em>, <em>Alle</em>. Dazu <em>Art</em> und <em>Zeitraum</em>. Die Zahl am Menüpunkt zeigt, wie viel offen ist.',
+          `${ch(['Offen', 'Erledigt', 'Alle'], 'Offen')}<div class="r"><span class="in">Art ▾</span><span class="in">Zeitraum ▾</span></div>`],
+        ['Bearbeiten', 'Meldung antippen: wer, wann, welches Werkzeug, Notiz. Bei „Fach leer“ direkt <em>Bestellen</em>, bei Stammdaten <em>„Aus BIOS übernehmen“</em>.',
+          W(`<b>FACH LEER · HSS Bohrer Ø0,8</b><span class="mut">GEMELDET VON ALEX · JETZT</span><div class="r"><span class="b">Bestellen</span><span class="b bd">Erledigt</span></div>`)],
+        ['Erledigt', '<em>Erledigt</em> = Haken. Kommt das Problem wieder, <em>Wieder öffnen</em>. „Nichts offen“ = alles im Griff.',
+          W(`<span class="grn">✓ Als erledigt markiert</span><span class="b">Wieder öffnen</span>`)],
+        ['Als Bericht', '<em>Als Bericht drucken ↗</em> öffnet den Bericht „Auffälligkeiten“ für den gewählten Zeitraum – zum Besprechen oder Ablegen.',
+          `<span class="b bd" style="text-align:center">Als Bericht drucken ↗</span>`],
+      ],
+      bericht: [
+        ['Bericht öffnen', '<em>Mehr → Bericht</em>. Berichte: <em>Buchungen</em> (jede Ausgabe, jeder Zugang), <em>Verbrauch</em> (Summe pro Werkzeug), <em>Bestand</em>, <em>Bestellungen</em>, <em>Auffälligkeiten</em> und <em>Für BIOS</em>.',
+          `<div class="g" style="grid-template-columns:repeat(3,1fr)">${['Buchungen', 'Verbrauch', 'Bestand', 'Bestellungen', 'Auffälligkeiten', 'Für BIOS'].map((x, i) => `<span class="b ${i === 1 ? 'bd' : ''}" style="text-align:center;padding:6px 2px">${x}</span>`).join('')}</div>`],
+        ['Schnellbericht', 'Am einfachsten: <em>Schnellbericht</em> oben. Die App fragt Schritt für Schritt: Was willst du wissen? Wann? Welche Werkzeuge? Wie soll es aussehen? – und zeigt dann die Vorschau.',
+          W(`<b>Was willst du wissen?</b>${big('Was wurde verbraucht?', 'SUMME PRO WERKZEUG', 1)}${big('Wer hat was genommen?', 'JEDE AUSGABE · ZUGANG')}`)],
+        ['Zeitraum und Filter', '<em>Zeitraum</em>: Heute, 7 Tage, 30 Tage, dieser oder letzter Monat, Jahr oder von – bis. <em>Filter</em>: Person, Maschine, Typ, Lagerort. Alles einklappbar, damit es übersichtlich bleibt.',
+          `${ch(['Heute', '7 Tage', 'Dieser Monat', 'Von – bis'], 'Dieser Monat')}<div class="r"><span class="in">Person ▾</span><span class="in">Maschine ▾</span><span class="in">Typ ▾</span></div>`],
+        ['Druck einstellen', '<em>Druck</em>: Hoch- oder Querformat, Titel, welche <em>Spalten</em>, <em>Gruppieren</em> (z. B. nach Person oder Maschine), Extras wie Fotos. Die Vorschau zeigt sofort, wie es aussieht.',
+          W(`${ch(['Hoch', 'Quer'], 'Quer')}${kv('☑ Datum · ☑ Werkzeug · ☑ Menge', '')}${ch(['Nicht', 'Person', 'Maschine'], 'Maschine')}`)],
+        ['Vorlagen', 'Oft gebrauchter Bericht? Als <em>Vorlage</em> speichern – nächstes Mal ein Tipp, alles ist eingestellt.',
+          W(`${kv('Monatsverbrauch WT-250', '', '›')}${kv('Wochenbuchungen', '', '›')}<span class="b">+ Als Vorlage speichern</span>`)],
+        ['Drucken oder Excel', 'Unten: <em>Drucken / PDF</em> oder <em>Excel</em>. Am PC stehen Einstellungen und Vorschau nebeneinander.',
+          `<div class="r"><span class="b">Excel</span><span class="b bd">Drucken / PDF</span></div>`],
+      ],
+      setski: [
+        ['Was ist ein Set?', 'Ein <em>Set</em> ist ein Rüstsatz für ein Teil: alle Werkzeuge mit <em>Standard-Menge</em>. Die Werkzeuge bleiben in der Bibliothek – das Set ist nur eine Liste.',
+          W(`<b>SET · Flansch 4711</b>${kv('LPNT 070304EN', 'Std. 2')}${kv('Bohrer Ø7,2 5xD', 'Std. 1')}${kv('TC27 Halter', 'Std. 1')}`)],
+        ['Set anlegen', '<em>+ → Neues Set</em>: Namen eingeben, unten Werkzeuge hinzufügen und die Std.-Menge setzen.',
+          W(`<span class="in">Name: Flansch 4711</span><span class="mut">Noch leer – unten Werkzeuge hinzufügen.</span><span class="b">+ Werkzeug</span>`)],
+        ['Set benutzen', '<em>− Ausgeben</em> bucht alle Werkzeuge auf einmal aus. <em>Alle auf die Liste</em> setzt sie auf die Bestellliste. <em>Etikett</em> druckt ein Set-Etikett; Excel exportiert die Liste.',
+          `<div class="r"><span class="b bd">− Ausgeben</span><span class="b">Alle auf die Liste</span><span class="b">Etikett</span></div>`],
+        ['KI-Werkstatt', '<em>+ → KI-Werkstatt</em>: Die KI hilft bei Arbeit, die sonst lange dauert. Ergebnis immer <em>kontrollieren</em>, bevor du übernimmst.',
+          `<div class="g" style="grid-template-columns:1fr 1fr">${['Rüstsatz aus NC-Programm', 'Rüstblatt aus Zeichnung', 'Werkzeug-Berater', 'ISO-Code erklären'].map(x => `<span class="b" style="padding:6px 4px">${x}</span>`).join('')}</div>`],
+        ['NC-Programm und Zeichnung', '<em>NC-Programm</em>: liest die T-Aufrufe, gleicht mit der Bibliothek ab, prüft Bohrtiefen → fertiges Set. <em>Zeichnung</em>: Foto → Bearbeitungen und nötige Werkzeuge. <em>CitiTool-Projekt</em>: Werkzeugliste RO/RU als Set.',
+          W(`<span class="m">T0101 → LPNT 0703 ✓</span><span class="m">T0303 → Bohrer Ø7,2 ✓</span><span class="m red">T0505 → nicht in Bibliothek</span>`)],
+        ['Viel auf einmal anlegen', '<em>Viele Etiketten auf einem Foto</em>: ganze Lieferung oder Schublade fotografieren → Karten anlegen. <em>Katalog-PDF</em> und <em>Excel / BIOS importieren</em>: Spalten erkennt die KI. <em>Export für BIOS</em>: Artikel und Buchungen in BIOS-Spaltenform.',
+          `<div class="g" style="grid-template-columns:1fr 1fr">${['Viele Etiketten auf einem Foto', 'Katalog-PDF → Bibliothek', 'Excel / BIOS importieren', 'Export für BIOS'].map(x => `<span class="b" style="padding:6px 4px">${x}</span>`).join('')}</div>`],
+      ],
+      einstellungen: [
+        ['Zahnrad öffnen', 'Oben das <em>Zahnrad</em>. Alles ist in Gruppen sortiert und klappt auf: Zugriff, Ansicht, Ausgabestation, Daten sichern, Karten &amp; Suche, BIOS, Geräte &amp; Sync.',
+          W(`${['Zugriff', 'Ansicht', 'Ausgabestation', 'Daten sichern', 'Karten &amp; Suche', 'BIOS', 'Geräte &amp; Sync'].map(x => kv(x, '', '›')).join('')}`)],
+        ['Zugriff: Werker und Admin', 'Ohne PIN ist das Gerät im <em>Werker-Modus</em>. Mit der <em>Admin-PIN</em> wird alles freigeschaltet; nach einer Weile sperrt es sich automatisch wieder. Der Admin legt fest, was Werker dürfen: <em>Bedarf melden</em>, <em>Bestellungen senden</em>, <em>Wareneingang</em>, <em>Berichte &amp; Etiketten</em>.',
+          W(`<div class="r"><span class="b">WERKER</span><span class="b bd">ADMIN</span></div>${kv('Bedarf melden', '', '✓')}${kv('Bestellungen senden', '', '–')}${kv('Wareneingang', '', '✓')}${kv('Berichte &amp; Etiketten', '', '✓')}`)],
+        ['Ansicht', '<em>Hell</em>, <em>Dunkel</em> oder <em>Auto</em> (folgt Tag/Nacht). Dazu: Intro beim Start und das <em>Startmenü</em> (Ausgabe scannen, Neue Bestellung, Neues Werkzeug, Suchen). Gilt nur für dieses Gerät.',
+          W(`${ch(['Hell', 'Dunkel', 'Auto'], 'Hell')}`)],
+        ['Ausgabestation', '<em>Ausgabestation starten</em> macht das Tablet zur Station: nur Entnahme – scannen, Menge, Name. Beenden nur mit <em>Admin-PIN</em>. Tipp: am Tablet „Geführter Zugriff“ (iPad) bzw. „App anheften“ (Android) einschalten.',
+          `<span class="b bd" style="text-align:center">Ausgabestation starten</span>`],
+        ['Daten sichern', '<em>Backup speichern</em> sichert alles (Fotos, Daten, Lagerorte, Einstellungen, BIOS-Katalog) in eine Datei – <em>regelmäßig</em> machen. <em>Excel ↓ Export / ↑ Import</em> für Listen und den BIOS-Katalog; „Import rückgängig“ falls etwas schiefging.',
+          `<div class="r"><span class="b bd">Backup speichern</span><span class="b">Backup laden</span></div><div class="r"><span class="b">Excel ↓ Export</span><span class="b">Excel ↑ Import</span><span class="b">Import rückgängig</span></div>`],
+        ['Karten &amp; Suche', '<em>Vollständige Karte</em>: welche Angaben Pflicht oder wünschenswert sind – danach richtet sich „Unvollständig“. <em>Etikett-Suche (Foto)</em>: Suche per Foto vom Etikett.',
+          W(`${kv('Artikelnummer', 'Pflicht')}${kv('Lagerort', 'Pflicht')}${kv('Hersteller', 'Optional')}`)],
+        ['Geräte &amp; Sync', '<em>Sync · Handy ↔ PC</em>: alle Geräte mit demselben <em>Sync-Code</em> haben dieselben Daten. Neues Gerät: Link oder QR öffnen. Den Code sicher aufbewahren.',
+          `<div class="r" style="justify-content:center;gap:10px"><span class="b">Handy</span><span class="mut">⇄</span><span class="b bd">Sync-Code</span><span class="mut">⇄</span><span class="b">Tablet · PC</span></div>`],
+      ],
+    };
+  }
+  function cgApp() {
+    return [
+      ['Ausgabe', 'Werkzeug <em>ausgeben</em>: scannen oder suchen → Menge → wer → Maschine. Dazu <em>Zugang</em> (Wareneingang buchen) und <em>Inventur</em> (zählen). Jede Buchung landet im Verlauf.'],
+      ['Ausgabestation', 'Tablet an der Werkzeugausgabe: Werker scannen selbst, wählen Menge und Namen, geben zurück oder melden Probleme. Läuft dauerhaft, beenden nur mit PIN.'],
+      ['Bestellen', 'Was knapp ist, kommt auf die <em>Bestellliste</em> – von Hand, nach einer Entnahme unter Minimum oder aus dem Schrank. Liste senden, Lieferung abhaken, alles landet im <em>Archiv</em>.'],
+      ['Bibliothek', 'Alle Werkzeuge als <em>Karte mit Foto</em>, Artikelnummer, Maßen, Lagerort, Bestand und Minimum – sortiert nach Typ. Neue Karte per Assistent, auch aus dem BIOS-Katalog.'],
+      ['Bestand', 'App-Bestand und <em>BIOS-Bestand</em> nebeneinander: was stimmt, was abweicht, was noch nie gezählt wurde. Druckbar als Zählliste.'],
+      ['Schrank', 'Schubladen als <em>Raster</em> wie im echten Schrank. Werkzeuge in Zellen legen, Plan und QR-Codes drucken, suchen „Wo liegt …?“, Inventur je Schublade.'],
+      ['Etiketten', 'Etiketten mit <em>QR-Code</em> und Strichcode in drei Größen, auf A4 zum Ausschneiden oder für den Etikettendrucker. Der QR öffnet direkt die Ausgabe des Werkzeugs.'],
+      ['Probleme', 'Meldungen von der Station (Fach leer, defekt, falsches Etikett …), Bestand unter Minimum, Entnahmen ohne Namen. Erledigtes abhaken.'],
+      ['Bericht', 'Buchungen, Verbrauch, Bestand, Bestellungen – für einen Zeitraum. <em>Schnellbericht</em> in wenigen Schritten, Vorlagen speichern, drucken oder als Excel.'],
+      ['Für BIOS', 'BIOS kann nichts importieren. Die App sammelt, was <em>von Hand in BIOS</em> eingetragen werden muss: neue Artikel, fehlende Angaben, Bestandsänderungen, Lagerorte.'],
+      ['Sets und KI-Werkstatt', '<em>Sets</em> = Rüstsatz für ein Teil, alles auf einmal ausgeben oder bestellen. Die <em>KI-Werkstatt</em> liest NC-Programme, Zeichnungen und Kataloge und schlägt Werkzeuge vor.'],
+      ['Mehrere Geräte', 'Handy, Tablet und PC bleiben über die <em>Synchronisierung</em> auf demselben Stand. Rechte und PIN legen fest, wer was darf. Funktioniert auch offline.'],
+    ];
+  }
+  const CG = {
+    schrank: { title: 'Anleitung: Schrank', sub: 'SCHUBLADEN · ZELLEN · DRUCK · AUSGABE · INVENTUR — BIBLIOTHEK → SCHRANK', steps: () => cgSchrank(), per: 6 },
+    station: { title: 'Anleitung: Ausgabestation', sub: 'TABLET AN DER WERKZEUGAUSGABE — SCANNEN · MENGE · NAME · FERTIG', steps: () => cgStation(), per: 6 },
+    inventur: { title: 'Anleitung: Inventur', sub: 'ZÄHLEN IN DER APP — AUSGABE → INVENTUR · NUR ADMIN', steps: () => cgInventur(), per: 6 },
+    bios: { title: 'Anleitung: Für BIOS', sub: 'WAS VON HAND IN BIOS MUSS — EINTRAGEN · ABHAKEN · ÜBERBLICK BEHALTEN', steps: () => cgBios(), per: 6 },
+    ausgabe: { title: 'Anleitung: Ausgabe & Zugang', sub: 'WERKZEUG NEHMEN · WARE EINBUCHEN · VERLAUF', steps: () => cgMore().ausgabe, per: 6 },
+    bestellen: { title: 'Anleitung: Bestellen', sub: 'VOM BEDARF BIS ZUM WARENEINGANG', steps: () => cgMore().bestellen, per: 6 },
+    bibliothek: { title: 'Anleitung: Bibliothek', sub: 'WERKZEUGKARTEN · SUCHEN · ANLEGEN · BESTAND', steps: () => cgMore().bibliothek, per: 6 },
+    etiketten: { title: 'Anleitung: Etiketten', sub: 'QR-CODE · STRICHCODE · A4 ODER ETIKETTENDRUCKER', steps: () => cgMore().etiketten, per: 6 },
+    probleme: { title: 'Anleitung: Probleme', sub: 'MELDUNGEN DER STATION · BEARBEITEN · ERLEDIGEN', steps: () => cgMore().probleme, per: 6 },
+    bericht: { title: 'Anleitung: Bericht', sub: 'BUCHUNGEN · VERBRAUCH · BESTAND — DRUCKEN ODER EXCEL', steps: () => cgMore().bericht, per: 6 },
+    setski: { title: 'Anleitung: Sets & KI-Werkstatt', sub: 'RÜSTSÄTZE · NC-PROGRAMM · ZEICHNUNG · IMPORT', steps: () => cgMore().setski, per: 6 },
+    einstellungen: { title: 'Anleitung: Einstellungen', sub: 'ZUGRIFF · DATEN SICHERN · GERÄTE & SYNC', steps: () => cgMore().einstellungen, per: 6 },
+    app: { title: 'Werkzeugausgabe – was die App kann', sub: 'KURZÜBERBLICK · ALLE BEREICHE AUF EINER SEITE', steps: () => cgApp(), per: 12, cols: 2 },
+  };
+  const CG_ORDER = ['app', 'ausgabe', 'station', 'bestellen', 'bibliothek', 'etiketten', 'schrank', 'inventur', 'bios', 'probleme', 'bericht', 'setski', 'einstellungen'];
+  const CG_DESC = { app: 'Kurzüberblick auf einer Seite', ausgabe: 'Nehmen, einbuchen, Verlauf', station: 'Tablet: scannen, Menge, Name, Rückgabe', bestellen: 'Liste, senden, Wareneingang', bibliothek: 'Karten, anlegen, Bestand', etiketten: 'QR, Strichcode, drucken', schrank: 'Schubladen, Pläne, Inventur je Fach', inventur: 'Zählen, Pause, Ergebnis', bios: 'Eintragen, abhaken, Reihenfolge', probleme: 'Meldungen bearbeiten', bericht: 'Schnellbericht, Druck, Excel', setski: 'Rüstsätze, NC, Zeichnung', einstellungen: 'Zugriff, Backup, Sync' };
+  const cgCard = ([t, x, v], i) => `<div class="cg-s"><div class="cg-h"><span class="cg-n">${i + 1}</span><b>${t}</b></div><div class="cg-x">${x}</div>${v ? `<div class="cg-v">${v}</div>` : ''}</div>`;
+  let CG_CUR = 'schrank';
+  let CG_I = 0, CG_ALL = false;
+  function cgOpen(key) {
+    CG_CUR = CG[key] ? key : 'schrank'; CG_I = 0; CG_ALL = false;
+    if (!$('cgSheet')) { document.body.insertAdjacentHTML('beforeend', `<div id="cgSheet" class="sheetbg pagey" hidden><div class="helpsheet" role="dialog" aria-modal="true" aria-label="Anleitung"><div class="row"><h2 class="grow" style="margin:0" id="cgTitle"></h2><button type="button" class="btn sm" id="cgPrint">A4 drucken</button><button type="button" class="x-btn" id="cgClose" aria-label="Schließen">×</button></div><div id="cgBody"></div></div></div>`);
+      const close = () => { $('cgSheet').hidden = true; document.body.style.overflow = ''; };
+      $('cgClose').onclick = close; $('cgPrint').onclick = () => cgPrint(CG_CUR);
+      $('cgBody').addEventListener('click', e => { const b = e.target.closest('[data-cgn]'); if (!b) return; const a = b.dataset.cgn, n = CG[CG_CUR].steps().length;
+        if (a === 'prev') CG_I = Math.max(0, CG_I - 1); else if (a === 'next') { if (CG_I >= n - 1) { close(); return; } CG_I++; } else if (a === 'all') CG_ALL = !CG_ALL; else if (a.startsWith('go:')) { CG_I = +a.slice(3); CG_ALL = false; }
+        cgRender(); });
+      let x0 = null, y0 = 0; const bd = $('cgBody');
+      bd.addEventListener('touchstart', e => { if (CG_ALL) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+      bd.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { const n = CG[CG_CUR].steps().length; if (dx < 0 && CG_I < n - 1) CG_I++; else if (dx > 0 && CG_I > 0) CG_I--; else return; cgRender(); } });
+      document.addEventListener('keydown', e => { if ($('cgSheet').hidden || CG_ALL) return; const n = CG[CG_CUR].steps().length;
+        if (e.key === 'ArrowRight' && CG_I < n - 1) { CG_I++; cgRender(); } else if (e.key === 'ArrowLeft' && CG_I > 0) { CG_I--; cgRender(); } else if (e.key === 'Escape') close(); });
+    }
+    $('cgTitle').textContent = CG[CG_CUR].title; cgRender();
     $('cgSheet').hidden = false; document.body.style.overflow = 'hidden';
   }
-  function cgPrint() {
-    const st = cgSteps(), now = new Date(), per = 6, pages = [];
+  function cgRender() {
+    const G = CG[CG_CUR], st = G.steps(), n = st.length, i = Math.min(CG_I, n - 1), [t, x, v] = st[i];
+    const css = `<style>${CG_CSS}#cgSheet .helpsheet{overflow:auto}#cgBody{max-width:900px;width:100%;margin:0 auto;padding:12px 16px 24px}
+.cg1{display:grid;gap:14px;max-width:560px;margin:0 auto}.cg1-v{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;place-items:center;min-height:200px}.cg1-v .cg-v{zoom:1.45;width:100%;max-width:340px;background:none;padding:0}
+@media(min-width:700px){.cg1-v .cg-v{zoom:1.7}}
+.cg1-h{display:flex;align-items:center;gap:10px}.cg1-h .cg-n{width:34px;height:34px;font-size:15px}.cg1-h b{font:700 21px var(--f-head,inherit);line-height:1.15;color:var(--fg)}
+.cg1-x{font-size:16px;line-height:1.55;color:var(--fg);text-transform:none;letter-spacing:0}.cg1-x em{font-style:normal;font-weight:700}
+.cg1-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}.cg1-dots button{width:9px;height:9px;border-radius:50%;border:0;padding:0;background:var(--line);cursor:pointer}.cg1-dots button[aria-current="true"]{background:var(--fg);width:22px;border-radius:5px}
+.cg1-nav{position:sticky;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:12px 0 calc(6px + env(safe-area-inset-bottom));background:var(--bg,#F1F2F4);border-top:1px solid var(--line);margin-top:6px}
+.cg1-nav .c{font:700 13px var(--f-mono,monospace);color:var(--muted);text-align:center;white-space:nowrap}.cg1-nav .btn{width:100%}
+.cg1-all{justify-self:center;font-size:13px}
+.cgA{display:grid;gap:12px}@media(min-width:760px){.cgA{grid-template-columns:1fr 1fr}}.cgA .cg-s{cursor:pointer}</style>`;
+    if (CG_ALL) { $('cgBody').innerHTML = css + `<button type="button" class="link cg1-all" data-cgn="all" style="display:block;margin:0 auto 10px">← Schritt für Schritt</button><div class="cgA">${st.map((s, k) => `<div data-cgn="go:${k}">${cgCard(s, k)}</div>`).join('')}</div>`; return; }
+    $('cgBody').innerHTML = css + `<div class="cg1">
+      <div class="cg1-dots">${st.map((_, k) => `<button type="button" data-cgn="go:${k}" aria-label="Schritt ${k + 1}" aria-current="${k === i}"></button>`).join('')}</div>
+      ${v ? `<div class="cg1-v"><div class="cg-v">${v}</div></div>` : ''}
+      <div class="cg1-h"><span class="cg-n">${i + 1}</span><b>${t}</b></div>
+      <div class="cg1-x">${x}</div>
+      <button type="button" class="link cg1-all" data-cgn="all">Alle Schritte auf einen Blick</button>
+      <div class="cg1-nav"><button type="button" class="btn" data-cgn="prev" ${i ? '' : 'disabled'}>← Zurück</button><span class="c">${i + 1} / ${n}</span><button type="button" class="btn primary" data-cgn="next">${i >= n - 1 ? 'Fertig ✓' : 'Weiter →'}</button></div></div>`;
+    const h = $('cgSheet').querySelector('.helpsheet'); if (h) h.scrollTop = 0;
+  }
+  function cgPrint(key) {
+    const keys = Array.isArray(key) ? key : [key]; if (keys.length > 1) { const parts = keys.map(k => cgPrintHTML(k)); rpPrint({ html: parts[0].css + parts.map(x => x.body).join(''), title: 'Anleitungen Werkzeugausgabe' }); return; }
+    const x = cgPrintHTML(keys[0]); rpPrint({ html: x.css + x.body, title: x.title });
+  }
+  function cgPrintHTML(key) {
+    const G = CG[key] || CG.schrank, st = G.steps(), now = new Date(), per = G.per || 6, pages = [];
     for (let i = 0; i < st.length; i += per) pages.push(st.slice(i, i + per));
     const hd = n => `<div class="hd"><span class="br"><svg viewBox="0 0 160 186"><path fill="currentColor" d="${CT_MARK[0]}"/><path fill="currentColor" d="${CT_MARK[1]}"/><path fill="currentColor" d="${CT_MARK[2]}"/></svg>WERKZEUGAUSGABE</span><span class="dt">STAND ${fmtD(now)}<br><b style="color:#000">BLATT ${n} VON ${pages.length}</b></span></div>`;
-    const html = `<style>${CG_CSS}.gp{width:210mm;min-height:297mm;margin:0 auto 16px;background:#fff;color:#000;padding:12mm 12mm 10mm;font-family:"Instrument Sans",sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.12);box-sizing:border-box}
+    const css = `<style>${CG_CSS}.gp{width:210mm;min-height:297mm;margin:0 auto 16px;background:#fff;color:#000;padding:12mm 12mm 10mm;font-family:"Instrument Sans",sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.12);box-sizing:border-box}
 .gp h1{font:700 22pt "Instrument Sans",sans-serif;margin:4mm 0 1mm;text-transform:uppercase}.gp .sub{font:500 8pt "JetBrains Mono",monospace;color:#444;letter-spacing:.06em;margin-bottom:4mm}
 .gg{display:grid;grid-template-columns:1fr 1fr;gap:3.5mm}.gp .cg-s{padding:3mm;border-radius:3mm;gap:2mm}.gp .cg-x{font-size:8.6pt}.gp .cg-h b{font-size:11pt}.gp .cg-v{font-size:7.5pt;padding:2mm}
-@media print{html,body{background:#fff!important;padding:0!important}.gp{box-shadow:none;margin:0 auto;width:186mm;min-height:0;padding:0;page-break-after:always;break-after:page}.gp:last-child{page-break-after:auto;break-after:auto}}</style>` +
-      pages.map((p, k) => `<div class="gp">${hd(k + 1)}${k === 0 ? '<h1>Anleitung: Schrank</h1><div class="sub">SCHUBLADEN · ZELLEN · DRUCK · AUSGABE · INVENTUR — BIBLIOTHEK → SCHRANK</div>' : '<div style="height:4mm"></div>'}<div class="gg">${p.map((x, i) => cgCard(x, k * per + i)).join('')}</div></div>`).join('');
-    rpPrint({ html, title: 'Anleitung Schrank' });
+@media print{html,body{background:#fff!important;padding:0!important}.gp{box-shadow:none;margin:0 auto;width:186mm;min-height:0;padding:0;page-break-after:always;break-after:page}.gp:last-child{page-break-after:auto;break-after:auto}}</style>`;
+    const body = pages.map((p, k) => `<div class="gp">${hd(k + 1)}${k === 0 ? `<h1>${G.title}</h1><div class="sub">${G.sub}</div>` : '<div style="height:4mm"></div>'}<div class="gg">${p.map((x, i) => cgCard(x, k * per + i)).join('')}</div></div>`).join('');
+    return { css, body, title: G.title.replace(':', '') };
   }
   function cabMenu(L) {   // Aktionen der Schublade (Telefon)
     const d = cabAll().find(x => x.L === L); if (!d) return; const adm = can('adm') && CB.ctx === 'lib', mv = CB.mv && CB.mv.L === L;
@@ -10254,7 +10545,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.11.29-5';
+  const APP_VER = '2026.11.29-10';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
