@@ -6616,7 +6616,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     return cabSwHTML() + `<div class="cb-cab"><div class="cb-top"><span class="cb-lock"></span></div>${D.map(d => {
       const used = Object.keys(cells).filter(k => k[0] === d.L), n = d.cols * d.rows, low = used.some(k => cells[k].some(t => ['low', 'zero'].includes(cabSt(t))));
       return `<button type="button" class="cb-dw" data-cb="dr:${d.L}" style="--h:${d.h || 1}"><span class="cb-hb"><span class="cb-l">${d.L}</span><span class="cb-n">${esc(d.name || 'Schublade ' + d.L)}</span>${low ? '<i class="cb-dot" title="Etwas unter Min"></i>' : ''}<span class="cb-f">${used.length}/${n}</span><i class="cb-acc"></i></span><span class="cb-df"></span></button>`; }).join('')}<div class="cb-pl"></div></div>
-      <div class="cb-act">${adm ? '<button type="button" class="btn" data-cb="new:">+ Schublade</button>' : ''}<button type="button" class="btn" data-cb="printall:">Alle Schubladen drucken</button><button type="button" class="btn" data-cb="qrall:">Alle QR-Codes</button>${CB.ctx !== 'lib' ? '<button type="button" class="btn" data-cb="close:">Schließen</button>' : ''}</div>
+      <div class="cb-act">${adm ? '<button type="button" class="btn" data-cb="new:">+ Schublade</button>' : ''}<button type="button" class="btn" data-cb="printall:">Alle Schubladen drucken</button><button type="button" class="btn" data-cb="qrall:">QR-Etiketten (ganzer Schrank)</button>${CB.ctx !== 'lib' ? '<button type="button" class="btn" data-cb="close:">Schließen</button>' : ''}</div>
       <div class="hint">Schublade antippen = öffnen. QR auf der Schublade (beim Drucken dabei) öffnet sie direkt.</div>`;
   }
   function cabEditHTML() {
@@ -6640,7 +6640,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     let g = ''; for (let r = d.rows; r >= 1; r--) for (let c = 1; c <= d.cols; c++) { const code = `${d.L}-${c}-${r}`; g += cabCellHTML(code, cells[code]); }
     const free = CB.ctx === 'lib' && adm ? cabFree() : [];
     return `<div class="cb-hd"><button type="button" class="cb-bk" data-cb="back:" aria-label="Zurück">‹</button><div><b>Schublade ${d.L} · ${esc(d.name || '')}</b><small>${CB.ctx === 'lib' ? (adm ? 'Zelle antippen = belegen / öffnen' : 'Zelle antippen = Karte öffnen') : 'Zelle antippen = auswählen'}</small></div>
-        <button type="button" class="btn sm" data-cb="print:${d.L}">Drucken</button><button type="button" class="btn sm" data-cb="qr:${d.L}" title="Nur QR-Etikett drucken">QR</button>${adm && CB.ctx === 'lib' ? `<button type="button" class="btn sm" data-cb="edit:${d.L}">Raster</button>` : ''}${CB.ctx !== 'lib' ? '<button type="button" class="cb-x" data-cb="close:" aria-label="Schließen">×</button>' : ''}</div>
+        <button type="button" class="btn sm" data-cb="print:${d.L}">Drucken</button><button type="button" class="btn sm" data-cb="qr:${d.L}" title="QR-Etiketten der Werkzeuge in dieser Schublade">QR-Etiketten</button>${adm && CB.ctx === 'lib' ? `<button type="button" class="btn sm" data-cb="edit:${d.L}">Raster</button>` : ''}${CB.ctx !== 'lib' ? '<button type="button" class="cb-x" data-cb="close:" aria-label="Schließen">×</button>' : ''}</div>
       <div class="cb-split"><div class="cb-side">${D.map(x => `<button type="button" class="cb-mi ${x.L === d.L ? 'on' : ''}" data-cb="dr:${x.L}"><span class="cb-l">${x.L}</span><span>${esc(x.name || '')}</span></button>`).join('')}</div>
       <div class="cb-main"><div class="cb-gw"><div class="cb-gi" style="min-width:${d.cols * 96}px"><div class="cb-side2">HINTEN</div><div class="cb-g" style="grid-template-columns:repeat(${d.cols},minmax(90px,1fr))">${g}</div><div class="cb-side2 v">VORNE · GRIFF</div></div></div>${d.cols * 96 > 560 ? '<div class="cb-swipe">← seitlich wischen, um alle Spalten zu sehen →</div>' : ''}
       <div class="cb-leg"><span><i class="ok"></i>genug</span><span><i class="low"></i>unter Min</span><span><i class="zero"></i>leer</span></div></div></div>
@@ -6754,8 +6754,12 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       save(); cabRender(); toast('5 Schubladen angelegt – Namen und Raster über „Raster“ anpassen'); return; }
     if (k === 'print') { cabPrintAsk(v); return; }
     if (k === 'printall') { cabPrintAsk('all'); return; }
-    if (k === 'qr') { cabPrintQR([v]); return; }
-    if (k === 'qrall') { cabPrintQR(cabList().map(d => d.L)); return; }
+    if (k === 'qr' || k === 'qrall') {   // Werkzeug-Etiketten (QR) aller Karten in Schublade / Schrank
+      const Ls = k === 'qr' ? [v] : cabList().map(d => d.L), cells = cabCells();
+      const ids = [...new Set(Object.keys(cells).filter(c => Ls.includes(c[0])).sort((a, b) => { const x = a.match(cabRe), y = b.match(cabRe); return x[1].localeCompare(y[1]) || +x[3] - +y[3] || +x[2] - +y[2]; }).flatMap(c => cells[c].map(t => t.id)))];
+      if (!ids.length) { toast('Keine Werkzeuge in ' + (k === 'qr' ? 'dieser Schublade' : 'diesem Schrank')); return; }
+      if (CB.ctx !== 'lib') cabClose();
+      openLabels(ids); return; }
     if (k === 'pick') { CB.pick = CB.pick === v ? '' : v; cabRender(); return; }
     if (k === 'unpick') { CB.pick = ''; cabRender(); return; }
     if (k === 'cell') { const list = cabCells()[v];
