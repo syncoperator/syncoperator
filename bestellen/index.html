@@ -6616,7 +6616,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     return cabSwHTML() + `<div class="cb-cab"><div class="cb-top"><span class="cb-lock"></span></div>${D.map(d => {
       const used = Object.keys(cells).filter(k => k[0] === d.L), n = d.cols * d.rows, low = used.some(k => cells[k].some(t => ['low', 'zero'].includes(cabSt(t))));
       return `<button type="button" class="cb-dw" data-cb="dr:${d.L}" style="--h:${d.h || 1}"><span class="cb-hb"><span class="cb-l">${d.L}</span><span class="cb-n">${esc(d.name || 'Schublade ' + d.L)}</span>${low ? '<i class="cb-dot" title="Etwas unter Min"></i>' : ''}<span class="cb-f">${used.length}/${n}</span><i class="cb-acc"></i></span><span class="cb-df"></span></button>`; }).join('')}<div class="cb-pl"></div></div>
-      <div class="cb-act">${adm ? '<button type="button" class="btn" data-cb="new:">+ Schublade</button>' : ''}<button type="button" class="btn" data-cb="printall:">Alle Schubladen drucken</button>${CB.ctx !== 'lib' ? '<button type="button" class="btn" data-cb="close:">Schließen</button>' : ''}</div>
+      <div class="cb-act">${adm ? '<button type="button" class="btn" data-cb="new:">+ Schublade</button>' : ''}<button type="button" class="btn" data-cb="printall:">Alle Schubladen drucken</button><button type="button" class="btn" data-cb="qrall:">Alle QR-Codes</button>${CB.ctx !== 'lib' ? '<button type="button" class="btn" data-cb="close:">Schließen</button>' : ''}</div>
       <div class="hint">Schublade antippen = öffnen. QR auf der Schublade (beim Drucken dabei) öffnet sie direkt.</div>`;
   }
   function cabEditHTML() {
@@ -6640,7 +6640,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     let g = ''; for (let r = d.rows; r >= 1; r--) for (let c = 1; c <= d.cols; c++) { const code = `${d.L}-${c}-${r}`; g += cabCellHTML(code, cells[code]); }
     const free = CB.ctx === 'lib' && adm ? cabFree() : [];
     return `<div class="cb-hd"><button type="button" class="cb-bk" data-cb="back:" aria-label="Zurück">‹</button><div><b>Schublade ${d.L} · ${esc(d.name || '')}</b><small>${CB.ctx === 'lib' ? (adm ? 'Zelle antippen = belegen / öffnen' : 'Zelle antippen = Karte öffnen') : 'Zelle antippen = auswählen'}</small></div>
-        <button type="button" class="btn sm" data-cb="print:${d.L}">Drucken</button>${adm && CB.ctx === 'lib' ? `<button type="button" class="btn sm" data-cb="edit:${d.L}">Raster</button>` : ''}${CB.ctx !== 'lib' ? '<button type="button" class="cb-x" data-cb="close:" aria-label="Schließen">×</button>' : ''}</div>
+        <button type="button" class="btn sm" data-cb="print:${d.L}">Drucken</button><button type="button" class="btn sm" data-cb="qr:${d.L}" title="Nur QR-Etikett drucken">QR</button>${adm && CB.ctx === 'lib' ? `<button type="button" class="btn sm" data-cb="edit:${d.L}">Raster</button>` : ''}${CB.ctx !== 'lib' ? '<button type="button" class="cb-x" data-cb="close:" aria-label="Schließen">×</button>' : ''}</div>
       <div class="cb-split"><div class="cb-side">${D.map(x => `<button type="button" class="cb-mi ${x.L === d.L ? 'on' : ''}" data-cb="dr:${x.L}"><span class="cb-l">${x.L}</span><span>${esc(x.name || '')}</span></button>`).join('')}</div>
       <div class="cb-main"><div class="cb-gw"><div class="cb-gi" style="min-width:${d.cols * 96}px"><div class="cb-side2">HINTEN</div><div class="cb-g" style="grid-template-columns:repeat(${d.cols},minmax(90px,1fr))">${g}</div><div class="cb-side2 v">VORNE · GRIFF</div></div></div>${d.cols * 96 > 560 ? '<div class="cb-swipe">← seitlich wischen, um alle Spalten zu sehen →</div>' : ''}
       <div class="cb-leg"><span><i class="ok"></i>genug</span><span><i class="low"></i>unter Min</span><span><i class="zero"></i>leer</span></div></div></div>
@@ -6674,6 +6674,18 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const d = cabAll().find(x => x.L === CB.dr); if (d && cabCur() && d.c !== cabCur().id) cabSetCur(d.c);
     H.innerHTML = d ? cabDrawerHTML(d) : cabFrontHTML();
   }
+  const cabPrName = t => [isoSp(t.name), ...specsIn(t)].filter(Boolean).join(' ') || fullName(t);   // Druck ohne Typ-Wort
+  function cabPrintQR(Ls) {   // nur QR-Etiketten für die Schubladenfront, mehrere pro A4
+    const D = cabAll().filter(d => Ls.includes(d.L)); if (!D.length) return;
+    const base = location.href.split('#')[0], C = cabCabs();
+    const css = `<style>.cq{width:186mm;margin:0 auto;display:grid;grid-template-columns:repeat(3,60mm);gap:3mm;justify-content:center;font-family:"Instrument Sans",Arial,sans-serif;color:#000;background:#fff}
+.cq-l{height:34mm;border:.3mm dashed #888;border-radius:2mm;display:flex;align-items:center;gap:2.5mm;padding:2mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
+.cq-l .qr{width:28mm;height:28mm;flex:none}.cq-t{min-width:0;display:flex;flex-direction:column;gap:.8mm}
+.cq-L{font:700 30pt/1 "JetBrains Mono",monospace}.cq-n{font-size:8.5pt;font-weight:700;line-height:1.15;word-break:break-word}.cq-c{font:600 6pt "JetBrains Mono",monospace;color:#444;letter-spacing:.04em}
+@media print{html,body{background:#fff!important;padding:0!important}}</style>`;
+    const html = `<div class="cq">${D.map(d => `<div class="cq-l">${qrSVG(base + '#cab=' + d.L)}<div class="cq-t"><span class="cq-L">${d.L}</span>${d.name ? `<span class="cq-n">${esc(d.name)}</span>` : ''}<span class="cq-c">${esc(U((C.find(c => c.id === d.c) || {}).name || 'SCHRANK'))}</span><span class="cq-c">SCANNEN = ÖFFNEN</span></div></div>`).join('')}</div>`;
+    rpPrint({ html: css + html, title: D.length === 1 ? `QR Schublade ${D[0].L}` : 'QR Schubladen' });
+  }
   function cabPrint(Ls, land) {
     const D = cabAll().filter(d => Ls.includes(d.L)), cells = cabCells(); if (!D.length) return;
     const W = land ? 273 : 186, Hh = land ? 134 : 222;   // nutzbare Breite / Höhe für das Raster (mm)
@@ -6692,7 +6704,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       const cw = W / d.cols, ch = Hh / d.rows;   // Zellgröße in mm → Schrift passt sich an
       const fs = Math.max(4.6, Math.min(9, cw * 0.27, ch * 0.32)), fn = Math.max(4.2, fs - 1.2);
       let g = ''; for (let r = d.rows; r >= 1; r--) for (let c = 1; c <= d.cols; c++) { const code = `${d.L}-${c}-${r}`, L = cells[code], br = `border-right-width:${c === d.cols ? 0 : .3}mm;height:${ch.toFixed(1)}mm`;
-        g += L ? `<div class="cbp-c" style="${br}"><span class="k">${code}</span>${L.map(t => `<b style="font-size:${fs.toFixed(1)}pt">${esc(fullName(t))}</b>${t.firm ? `<span class="n" style="font-size:${fn.toFixed(1)}pt">${esc(t.firm)}</span>` : ''}`).join('')}<span class="s">${hasStock(L[0]) ? 'Bestand ' + L[0].stock + (L[0].min ? ' · Min ' + L[0].min : '') : ''}</span></div>`
+        g += L ? `<div class="cbp-c" style="${br}"><span class="k">${code}</span>${L.map(t => `<b style="font-size:${fs.toFixed(1)}pt">${esc(cabPrName(t))}</b>${t.firm ? `<span class="n" style="font-size:${fn.toFixed(1)}pt">${esc(t.firm)}</span>` : ''}`).join('')}<span class="s">${hasStock(L[0]) ? 'Bestand ' + L[0].stock + (L[0].min ? ' · Min ' + L[0].min : '') : ''}</span></div>`
           : `<div class="cbp-c e" style="${br}"><span class="k">${code}</span><span class="s">frei</span></div>`; }
       return `<div class="cbp"><div class="cbp-h">${qrSVG(location.href.split('#')[0] + '#cab=' + d.L)}<span class="cbp-L">${d.L}</span><span class="cbp-t"><b>Schublade ${d.L} · ${esc(d.name || '')}</b><small>${d.cols} SPALTEN × ${d.rows} REIHEN · STAND ${today} · QR SCANNEN = SCHUBLADE ÖFFNEN</small></span></div>
         <div class="cbp-s">HINTEN</div><div class="cbp-g" style="grid-template-columns:repeat(${d.cols},minmax(0,1fr))">${g}</div><div class="cbp-s v">VORNE · GRIFF</div>
@@ -6742,6 +6754,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       save(); cabRender(); toast('5 Schubladen angelegt – Namen und Raster über „Raster“ anpassen'); return; }
     if (k === 'print') { cabPrintAsk(v); return; }
     if (k === 'printall') { cabPrintAsk('all'); return; }
+    if (k === 'qr') { cabPrintQR([v]); return; }
+    if (k === 'qrall') { cabPrintQR(cabList().map(d => d.L)); return; }
     if (k === 'pick') { CB.pick = CB.pick === v ? '' : v; cabRender(); return; }
     if (k === 'unpick') { CB.pick = ''; cabRender(); return; }
     if (k === 'cell') { const list = cabCells()[v];
@@ -9935,7 +9949,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.11.28-3';
+  const APP_VER = '2026.11.29-1';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
