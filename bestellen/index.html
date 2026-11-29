@@ -6810,15 +6810,24 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   }
   const cabOrd = (a, b) => { const x = a.match(cabRe), y = b.match(cabRe); return x[1].localeCompare(y[1]) || +x[3] - +y[3] || +x[2] - +y[2]; };
   function cabItems(Ls) { const cells = cabCells(); return Object.keys(cells).filter(c => Ls.includes(c[0])).sort(cabOrd).flatMap(c => cells[c].map(t => ({ c, t }))); }
+  function cabPgHTML(title, sub, kp, head, rows, nc, sig) {   // gleiches Blatt-Layout wie die anderen Berichte
+    const now = new Date();
+    return `<div class="pg"><div class="hd"><span class="br"><svg viewBox="0 0 160 186"><path fill="currentColor" d="${CT_MARK[0]}"/><path fill="currentColor" d="${CT_MARK[1]}"/><path fill="currentColor" d="${CT_MARK[2]}"/></svg>WERKZEUGAUSGABE</span><span class="dt">ERSTELLT ${fmtD(now)} ${rpT(now)}${lsGet(K.name) ? '<br>' + esc(U(lsGet(K.name))) : ''}</span></div>
+      <h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div><div class="kp">${kp.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+      <table><thead><tr>${head}</tr></thead><tbody>${rows}${sig ? `<tr class="sig"><td colspan="${nc}" style="border:0;padding:26px 0 0"><div style="display:flex;gap:24px;font-size:8pt;letter-spacing:.06em;color:#555">${sig.map(x => `<div style="flex:1;border-top:1px solid #111;padding-top:3px">${x}</div>`).join('')}</div></td></tr>` : ''}</tbody></table>
+      <div class="ft"><span>WERKZEUGAUSGABE · ${esc(title)}</span><span>${(rows.match(/<tr>/g) || []).length} ZEILEN</span></div></div>`;
+  }
   function cabPrintList(Ls) {   // Tabelle für BIOS-Eingabe / Inventur
-    const D = cabAll().filter(d => Ls.includes(d.L)), today = new Date().toLocaleDateString('de-DE');
-    const body = D.map(d => { const it = cabItems([d.L]); if (!it.length) return '';
-      return `<div class="cl"><div class="cl-h"><b>Schublade ${d.L}${d.name ? ' · ' + esc(d.name) : ''}</b><span>Stand ${today}</span></div><table><thead><tr><th>Zelle</th><th>Artikel-Nr.</th><th>Bezeichnung</th><th class="n">Bestand</th><th class="n">Gezählt</th></tr></thead><tbody>${it.map(({ c, t }) => `<tr><td class="m">${c}</td><td class="m">${esc(t.firm || t.makerArt || '')}</td><td>${esc(cabPrName(t))}</td><td class="n">${hasStock(t) ? t.stock : ''}</td><td class="n"></td></tr>`).join('')}</tbody></table></div>`; }).filter(Boolean);
-    if (!body.length) { toast('Keine Werkzeuge in ' + (Ls.length === 1 ? 'dieser Schublade' : 'diesem Schrank')); return; }
-    const css = `<style>.cl{width:186mm;margin:0 auto 6mm;font-family:"Instrument Sans",Arial,sans-serif;color:#000;background:#fff}.cl-h{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.6mm solid #000;padding-bottom:1.5mm;margin-bottom:1mm}.cl-h b{font-size:13pt}.cl-h span{font:500 8pt "JetBrains Mono",monospace}
-.cl table{width:100%;border-collapse:collapse;font-size:9pt}.cl th{text-align:left;font:700 7pt "JetBrains Mono",monospace;letter-spacing:.06em;border-bottom:.4mm solid #000;padding:1.2mm 1.5mm}.cl td{border-bottom:.2mm solid #999;padding:2.2mm 1.5mm;vertical-align:top}.cl .m{font-family:"JetBrains Mono",monospace;white-space:nowrap}.cl .n{text-align:right;width:18mm}.cl td.n:last-child{border-bottom:.3mm solid #000}
-.cl tr{break-inside:avoid;page-break-inside:avoid}@media print{html,body{background:#fff!important;padding:0!important}}</style>`;
-    rpPrint({ html: css + body.join(''), title: Ls.length === 1 ? `Liste Schublade ${Ls[0]}` : 'Liste Schrank' });
+    const D = cabAll().filter(d => Ls.includes(d.L)), it = cabItems(Ls);
+    if (!it.length) { toast('Keine Werkzeuge in ' + (Ls.length === 1 ? 'dieser Schublade' : 'diesem Schrank')); return; }
+    let last = '';
+    const rows = it.map(({ c, t }) => { let g = ''; if (D.length > 1 && c[0] !== last) { last = c[0]; const d = D.find(x => x.L === last); g = `<tr class="gh"><td colspan="5">SCHUBLADE ${last}${d && d.name ? ' · ' + esc(U(d.name)) : ''}</td></tr>`; }
+      return g + `<tr><td class="nw">${c}</td><td class="c">${esc(t.firm || t.makerArt || '')}</td><td class="w">${esc(cabPrName(t))}</td><td class="n">${hasStock(t) ? t.stock : ''}</td><td class="box"><span></span></td></tr>`; }).join('');
+    const d1 = D.length === 1 ? D[0] : null, cab = cabCabs().find(x => x.id === (D[0] || {}).c);
+    const title = d1 ? `SCHUBLADE ${d1.L}${d1.name ? ' · ' + U(d1.name) : ''}` : 'SCHRANK' + (cab ? ' · ' + U(cab.name) : '');
+    const kp = [[it.length, 'ARTIKEL'], [new Set(it.map(x => x.c)).size, 'ZELLEN'], [it.filter(x => cabSt(x.t) === 'zero').length, 'LEER'], [it.filter(x => cabSt(x.t) === 'low').length, 'UNTER MIN']];
+    const html = cabPgHTML(title, 'LISTE FÜR BIOS / INVENTUR · SORTIERT NACH ZELLE (VORNE → HINTEN)', kp, '<th>ZELLE</th><th>ART.-NR.</th><th>BEZEICHNUNG</th><th class="n">BESTAND</th><th>GEZÄHLT</th>', rows, 5, ['GEZÄHLT VON', 'IN BIOS ERFASST AM', 'UNTERSCHRIFT']);
+    rpPrint({ html, title: d1 ? `Liste Schublade ${d1.L}` : 'Liste Schrank' });
   }
   function cabPrintMini(Ls) {   // 24 × 12 mm: QR + Ø, für kleine Boxen / 12-mm-Band
     const it = cabItems(Ls); if (!it.length) { toast('Keine Werkzeuge in ' + (Ls.length === 1 ? 'dieser Schublade' : 'diesem Schrank')); return; }
@@ -6987,7 +6996,9 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       if (k === 'clr') { if (!confirm('Alle Zählungen dieser Schublade löschen?')) return; CB.iv.v = {}; try { localStorage.removeItem(cabIvKey(CB.iv.L)); } catch {} cabInvRender(); return; }
       if (k === 'pr') { cabPrintList([CB.iv.L]); return; }
       if (k === 'fin') { const it = cabItems([CB.iv.L]), open = it.filter(x => (CB.iv.v[x.t.id] ?? '') === '').length; if (open && !confirm(`${open} Karte(n) noch nicht gezählt – die bleiben unverändert. Abschließen?`)) return; cabInvFin(); return; }
-      if (k === 'prdev') { const dv = CB.iv.done; rpPrint({ title: 'Inventur ' + CB.iv.L, html: `<style>.iv{width:186mm;margin:0 auto;font-family:Arial,sans-serif;color:#000;background:#fff}.iv h1{font-size:14pt;border-bottom:.6mm solid #000;padding-bottom:1.5mm}.iv table{width:100%;border-collapse:collapse;font-size:9.5pt}.iv td,.iv th{border-bottom:.2mm solid #999;padding:2mm;text-align:left}.iv .n{text-align:right}@media print{html,body{background:#fff!important;padding:0!important}}</style><div class="iv"><h1>Inventur Schublade ${CB.iv.L} · Abweichungen · ${new Date().toLocaleDateString('de-DE')}</h1><table><tr><th>Zelle</th><th>Bezeichnung</th><th class="n">Soll</th><th class="n">Ist</th><th class="n">Diff</th></tr>${dv.dev.map(x => `<tr><td>${x.c}</td><td>${esc(x.name)}</td><td class="n">${x.soll}</td><td class="n">${x.ist}</td><td class="n">${x.ist - x.soll > 0 ? '+' : ''}${x.ist - x.soll}</td></tr>`).join('')}</table></div>` }); return; } });
+      if (k === 'prdev') { const dv = CB.iv.done, d = cabAll().find(x => x.L === CB.iv.L) || {}, title = `INVENTUR SCHUBLADE ${CB.iv.L}${d.name ? ' · ' + U(d.name) : ''}`;
+        const rows = dv.dev.map(x => `<tr><td class="nw">${x.c}</td><td class="w">${esc(x.name)}</td><td class="n">${x.soll}</td><td class="n">${x.ist}</td><td class="n">${x.ist - x.soll > 0 ? '+' : ''}${x.ist - x.soll}</td></tr>`).join('');
+        rpPrint({ title: 'Inventur ' + CB.iv.L, html: cabPgHTML(title, 'ABWEICHUNGEN · NEUER BESTAND IST GEBUCHT', [[dv.n, 'GEZÄHLT'], [dv.dev.length, 'ABWEICHUNGEN']], '<th>ZELLE</th><th>BEZEICHNUNG</th><th class="n">SOLL</th><th class="n">IST</th><th class="n">DIFF.</th>', rows, 5, ['GEZÄHLT VON', 'IN BIOS ERFASST AM', 'UNTERSCHRIFT']) }); return; } });
     $('cabPr').addEventListener('click', e => { if (e.target === $('cabPr')) { $('cabPr').hidden = true; return; }
       const b = e.target.closest('[data-cp]'); if (!b) return; const [k, w] = b.dataset.cp.split(':'); $('cabPr').hidden = true; if (k === 'x') return;
       const Ls = w === 'all' ? cabList().map(d => d.L) : [w];
@@ -10155,7 +10166,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.11.29-2';
+  const APP_VER = '2026.11.29-3';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
