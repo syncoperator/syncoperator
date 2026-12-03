@@ -2163,7 +2163,7 @@ body.touring{padding-bottom:70vh}
 /* Tablet: ganze Schublade ohne Seitwärts-Wischen (12/2026) */
 @media (min-width:700px){.cb-gi{min-width:0}.cb-g,.cb-colh{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}.cb-c{min-height:92px;padding:16px 3px 6px}.cb-c b{font-size:11.5px;line-height:1.2;overflow-wrap:anywhere}.cb-c small{font-size:10px;overflow-wrap:anywhere}.cb-c .cb-ic{width:34px!important;height:34px!important}.cb-gw{overflow-x:visible}.cb-gw .cb-g{padding:8px}}
 @media (min-width:900px){.cb-split{grid-template-columns:128px 1fr}.cb-mi{padding:7px 8px;text-align:left}.cb-min{white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.2}}
-@media (min-width:900px){.wrap:has(#libCab:not([hidden])){max-width:min(1240px,100%)}}
+@media (min-width:900px){.wrap.cabwide{max-width:min(1240px,100%)}}
 /* Schrank 3D-Look (12/2026) */
 .cb-cab{--cbf1:#34363c;--cbf2:#1b1c20;--cbf3:#141518;background:linear-gradient(180deg,#f3f4f6,#dcdfe3);border:0;border-radius:14px;padding:0 14px 0;box-shadow:0 26px 40px -16px rgba(20,22,30,.42),0 4px 10px rgba(20,22,30,.12),inset 0 1px 0 #fff,inset 0 -2px 0 #cdd0d5;position:relative}
 .cb-cab.blau{--cbf1:#4a97e0;--cbf2:#2f7fd0;--cbf3:#2a72bd}
@@ -2880,6 +2880,7 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
 
   // ---------- nav ----------
   function setView(v) {
+    try { document.querySelector('.wrap').classList.toggle('cabwide', v === 'lib' && S.libTab === 's'); } catch {}
     if (!accView(v)) v = 'home';
     if (v !== 'orders') { S.minFocus = false; OF = 'all'; }
     S.view = v; try { localStorage.setItem('cititool_last_view', JSON.stringify({ v, ts: Date.now() })); } catch {}
@@ -3556,7 +3557,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   function renderLib() {
     const bst = S.libTab === 'b', cab = S.libTab === 's';
     $('libTab').querySelectorAll('[data-libtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.libtab === (cab ? 's' : bst ? 'b' : 'w'))));
-    $('libCab').hidden = !cab;
+    $('libCab').hidden = !cab; try { document.querySelector('.wrap').classList.toggle('cabwide', S.view === 'lib' && cab); } catch {}
     if (cab) { $('libBest').hidden = true; $('toolWizStart').hidden = true; $('libHome').hidden = true; $('libTypeView').hidden = true; CB.ctx = 'lib'; if ($('cabSheet') && $('cabSheet').hidden) CB.host = $('libCab'); cabRender(); return; }
     $('libBest').hidden = !bst; $('toolWizStart').hidden = bst;
     if (bst) { $('libHome').hidden = true; $('libTypeView').hidden = true; bstRender(); return; }
@@ -10435,6 +10436,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
   function probOpenCount() { return probOpenList().length; }
   function render() {
     roleClasses(); try { envBadge(); lsSync(); selGuard(); } catch {}
+    try { document.querySelector('.wrap').classList.toggle('cabwide', S.view === 'lib' && S.libTab === 's'); } catch {}
     try { $('ausCab').hidden = !(S.meta.cab || []).length; } catch (e) { console.error('ausCab', e); }
     const cart = cartItems().length, od = overdue().length;
     { const odO = new Set(overdue().map(i => i.orderId).filter(Boolean)).size || od; $('nv_orders').textContent = od ? String(odO) : (cart || ''); } $('nv_orders').classList.toggle('alert', !!od);
@@ -10577,7 +10579,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.03-2';
+  const APP_VER = '2026.12.03-3';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
