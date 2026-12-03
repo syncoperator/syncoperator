@@ -2158,6 +2158,24 @@ html.kiosk .coach{display:none}
 .tc-ill{height:56px!important}.tc-ill svg{height:44px!important}
 
 body.touring{padding-bottom:70vh}
+
+/* Schrank 3D-Look (12/2026) */
+.cb-cab{--cbf1:#34363c;--cbf2:#1b1c20;--cbf3:#141518;background:linear-gradient(180deg,#f3f4f6,#dcdfe3);border:0;border-radius:14px;padding:0 14px 0;box-shadow:0 26px 40px -16px rgba(20,22,30,.42),0 4px 10px rgba(20,22,30,.12),inset 0 1px 0 #fff,inset 0 -2px 0 #cdd0d5;position:relative}
+.cb-cab.blau{--cbf1:#4a97e0;--cbf2:#2f7fd0;--cbf3:#2a72bd}
+.cb-cab::after{content:'';position:absolute;left:8%;right:8%;bottom:-22px;height:22px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(20,22,30,.26),rgba(20,22,30,0) 70%);pointer-events:none}
+.cb-top{height:44px;display:flex;align-items:center;justify-content:center;gap:14px}
+.cb-k{min-width:26px;height:26px;padding:0 5px;box-sizing:border-box;border-radius:6px;background:#fff;color:#111;font:800 14px var(--f-mono,monospace);display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 0 0 1px #8a8e96}
+.cb-lock{width:64px;height:20px;border-radius:6px;background:linear-gradient(180deg,#3a3c42,#17181b);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 1px 2px rgba(0,0,0,.3)}.cb-lock::after{left:27px;top:5px;background:radial-gradient(circle at 35% 35%,#fff,#a9adb3)}
+.cb-dw{border-radius:6px;box-shadow:0 3px 5px -1px rgba(0,0,0,.28);transition:transform .15s,box-shadow .15s;margin-bottom:8px}
+.cb-dw:hover,.cb-dw:focus-visible{transform:translateY(-1px) scale(1.015);box-shadow:0 10px 18px -4px rgba(20,22,30,.45),0 0 0 2px var(--accent,#C2410C)}
+.cb-hb{background:linear-gradient(180deg,#ffffff,#e4e6ea 52%,#c9ccd2);border:0;border-radius:6px 6px 1px 1px;box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(0,0,0,.28)}
+.cb-l{box-shadow:0 1px 1px rgba(0,0,0,.35)}
+.cb-df{margin:0;background:linear-gradient(180deg,var(--cbf1),var(--cbf2) 35%,var(--cbf3));border-radius:0 0 6px 6px;box-shadow:inset 0 2px 4px rgba(0,0,0,.3),inset 0 -1px 0 rgba(255,255,255,.1)}
+.cb-pl{background:linear-gradient(180deg,#d3d6db,#c4c7cc);border-top:0;border-radius:0 0 14px 14px;box-shadow:inset 0 2px 3px rgba(0,0,0,.12)}
+.cb-gw .cb-g{background:linear-gradient(180deg,#d9dce1,#c6cad0);padding:10px;border-radius:14px;box-shadow:0 18px 30px -14px rgba(20,22,30,.4),inset 0 2px 0 #eef0f2}
+.cb-c{box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.cb-c.e{background:linear-gradient(180deg,#e9ebee,#f4f5f7);box-shadow:inset 0 3px 6px rgba(0,0,0,.14);border-color:#b9bdc4}
+.cb-sw .col{min-width:0;padding:9px 12px}
 </style>
 </head>
 <body>
@@ -6640,6 +6658,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   const cabCur = () => { const C = cabCabs(); return C.find(c => c.id === CB.cab) || C[0] || null; };
   const cabList = () => { const c = cabCur(); return c ? cabAll().filter(d => d.c === c.id) : []; };
   const cabFreeL = () => { const used = new Set(cabAll().map(d => d.L)); return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(c => !used.has(c)); };
+  const cabTag = () => { const c = cabCur(); if (!c) return ''; const m = String(c.name).match(/([A-Z0-9]{1,3})\s*$/i); return m ? `<span class="cb-k">${esc(m[1].toUpperCase())}</span>` : ''; };
   const cabSetCur = id => { CB.cab = id; try { localStorage.setItem('cititool_cab_cur', id); } catch {} };
   const cabRe = /^([A-Z])-(\d{1,2})-(\d{1,2})$/;
   function cabCells() { const m = {}; S.lib.forEach(t => { if (t.stPending) return; const l = U(t.loc || '').trim(); if (cabRe.test(l)) (m[l] ||= []).push(t); }); return m; }
@@ -6721,8 +6740,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   function cabSwHTML() {
     const C = cabCabs(), cur = cabCur(), adm = can('adm') && CB.ctx === 'lib';
     if (!C.length) return '';
-    return `<div class="cb-sw">${C.map(c => `<button type="button" data-cb="cab:${c.id}" aria-pressed="${cur && cur.id === c.id}"><b>${esc(c.name)}</b><small>${cabAll().filter(d => d.c === c.id).map(d => d.L).join('') || '–'}</small></button>`).join('')}${adm ? '<button type="button" class="add" data-cb="newcab:">+ Schrank</button>' : ''}</div>
-      ${adm && cur ? `<div class="cb-swa"><button type="button" class="link" data-cb="rencab:">Umbenennen</button>${C.length > 1 ? '<button type="button" class="link" data-cb="delcab:" style="color:var(--crit)">Schrank löschen</button>' : ''}</div>` : ''}`;
+    return `<div class="cb-sw">${C.map(c => `<button type="button" data-cb="cab:${c.id}" aria-pressed="${cur && cur.id === c.id}"><b>${esc(c.name)}</b><small>${cabAll().filter(d => d.c === c.id).map(d => d.L).join('') || '–'}</small></button>`).join('')}${adm ? '<button type="button" class="add" data-cb="newcab:">+ Schrank</button>' : ''}${adm && !C.some(c => /schrank\s*k$/i.test(c.name)) ? '<button type="button" class="add" data-cb="newcabk:">+ Schrank K<br><small>Vorlage · 10 Schubladen</small></button>' : ''}</div>
+      ${adm && cur ? `<div class="cb-swa"><button type="button" class="link" data-cb="rencab:">Umbenennen</button><button type="button" class="link" data-cb="colcab:">Farbe: ${cur.col === 'blau' ? 'blau → dunkel' : 'dunkel → blau'}</button>${C.length > 1 ? '<button type="button" class="link" data-cb="delcab:" style="color:var(--crit)">Schrank löschen</button>' : ''}</div>` : ''}`;
   }
   function cabFrontHTML() {
     const D = cabList(), cells = cabCells(), adm = can('adm');
@@ -6731,7 +6750,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const srch = `<div class="cb-fs"><input id="cbF" type="search" placeholder="Wo liegt …? Ø7,2 · Art.-Nr. · Name" value="${esc(CB.fq || '')}" autocomplete="off">${fq ? `<span class="cb-fn">${hits.length} Treffer</span>` : ''}</div>
       ${fq ? `<div class="cb-fl">${hits.map(t => { const c = U(t.loc).trim(), d = cabAll().find(x => x.L === c[0]), cab = d && cabCabs().find(x => x.id === d.c);
         return `<button type="button" class="cb-fh" data-cb="go:${c}">${thumb(t.img, 'cb-ic', t)}<span><b>${esc(fullName(t))}</b><small>${esc([cab && cab.name, d ? 'Schublade ' + d.L : '', 'Zelle ' + c].filter(Boolean).join(' · '))}${hasStock(t) ? ' · Bestand ' + t.stock : ''}</small></span><span class="cb-fc">${c} ›</span></button>`; }).join('') || '<div class="hint">Nichts im Schrank gefunden. Ohne Platz? → Bibliothek.</div>'}</div>` : ''}`;
-    return cabSwHTML() + srch + `<div class="cb-cab"><div class="cb-top"><span class="cb-lock"></span></div>${D.map(d => {
+    return cabSwHTML() + srch + `<div class="cb-cab${(cabCur() || {}).col === 'blau' ? ' blau' : ''}"><div class="cb-top">${cabTag()}<span class="cb-lock"></span></div>${D.map(d => {
       const used = Object.keys(cells).filter(k => k[0] === d.L), n = d.cols * d.rows, low = used.some(k => cells[k].some(t => ['low', 'zero'].includes(cabSt(t))));
       return `<button type="button" class="cb-dw" data-cb="dr:${d.L}" style="--h:${d.h || 1}"><span class="cb-hb"><span class="cb-l">${d.L}</span><span class="cb-n">${esc(d.name || 'Schublade ' + d.L)}</span>${low ? '<i class="cb-dot" title="Etwas unter Min"></i>' : ''}${cabChanged(d.L) ? '<i class="cb-chg" title="Geändert seit letztem Druck">neu drucken</i>' : ''}<span class="cb-f">${used.length}/${n}</span><i class="cb-acc"></i></span><span class="cb-df"></span></button>`; }).join('')}<div class="cb-pl"></div></div>
       <div class="cb-act">${adm ? '<button type="button" class="btn" data-cb="new:">+ Schublade</button>' : ''}<button type="button" class="btn" data-cb="printall:">Alle Schubladen drucken</button>${CB.ctx !== 'lib' ? '<button type="button" class="btn" data-cb="close:">Schließen</button>' : ''}</div>
@@ -6743,7 +6762,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       <label><span>BUCHSTABE</span><select id="cbL" ${d ? 'disabled' : ''}>${free.map(c => `<option ${d && d.L === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label><span>INHALT / NAME</span><input id="cbN" value="${esc(d ? d.name || '' : '')}" placeholder="z. B. Bohrer VHM 3–6" autocomplete="off"></label>
       <div class="cb-ed3"><label><span>SPALTEN</span><input id="cbC" type="number" min="1" max="12" value="${d ? d.cols : 4}"></label><label><span>REIHEN</span><input id="cbR" type="number" min="1" max="12" value="${d ? d.rows : 3}"></label>
-        <label><span>HÖHE</span><select id="cbH"><option value="1" ${!d || (d.h || 1) == 1 ? 'selected' : ''}>flach</option><option value="2" ${d && d.h == 2 ? 'selected' : ''}>hoch</option></select></label></div>
+        <label><span>HÖHE</span><select id="cbH">${[[1, 'flach'], [1.5, 'mittel'], [2, 'hoch'], [2.6, 'sehr hoch']].map(([v, n]) => `<option value="${v}" ${(d ? +(d.h || 1) : 1) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <div class="hint">Spalten = von links nach rechts, Reihen = von vorne (1) nach hinten. Zelle A-2-3 = Schublade A, Spalte 2, Reihe 3.</div>
       <details class="cb-rule" ${d && (d.dia || d.len) ? 'open' : ''}><summary>Bohrer-Raster (optional): Spalte = Ø, Reihe = Länge</summary>
         <label><span>Ø JE SPALTE, VON LINKS</span><input id="cbDia" value="${esc(d ? d.dia || '' : '')}" placeholder="3,3 4,2 5,0 6,8 7,2 8,5" autocomplete="off"></label>
@@ -7293,6 +7312,11 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       if (src.length && confirm(`Gleiche Schubladen wie „${cur.name}“ anlegen (${src.length} Stück, neue Buchstaben)?`)) {
         const free = cabFreeL(); if (free.length < src.length) { toast('Nicht genug freie Buchstaben'); } else src.forEach((d, i) => S.meta.cab.push({ L: free[i], c: id, name: d.name, cols: d.cols, rows: d.rows, h: d.h || 1 })); }
       cabSetCur(id); CB.dr = ''; save(); cabRender(); return; }
+    if (k === 'newcabk') { if (!can('adm')) { accDeny(); return; } const C = cabCabs(), free = cabFreeL(); if (free.length < 10) { toast('Nicht genug freie Buchstaben (10 nötig)'); return; }
+      const id = newId(); C.push({ id, name: 'Schrank K', col: 'blau' }); const g = cabAll()[0] || { cols: 4, rows: 3 };
+      [1, 1, 1, 1.5, 1.5, 1.5, 2, 2, 1.5, 2.6].forEach((h, i) => S.meta.cab.push({ L: free[i], c: id, name: '', cols: g.cols, rows: g.rows, h }));
+      cabSetCur(id); CB.dr = ''; save(); cabRender(); toast(`Schrank K angelegt: Schubladen ${free[0]}–${free[9]}`); return; }
+    if (k === 'colcab') { const c = cabCur(); if (!c) return; c.col = c.col === 'blau' ? '' : 'blau'; save(); cabRender(); return; }
     if (k === 'rencab') { const c = cabCur(); if (!c) return; const n = (prompt('Name des Schranks:', c.name) || '').trim(); if (!n) return; c.name = n.slice(0, 30); save(); cabRender(); return; }
     if (k === 'delcab') { const c = cabCur(); if (!c) return; const D = cabAll().filter(d => d.c === c.id);
       if (!confirm(`Schrank „${c.name}“ mit ${D.length} Schubladen löschen? Karten behalten ihren Lagerort.`)) return;
@@ -10547,7 +10571,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.11.29-11';
+  const APP_VER = '2026.12.03-1';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
