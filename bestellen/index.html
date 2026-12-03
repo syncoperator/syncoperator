@@ -2181,6 +2181,21 @@ body.touring{padding-bottom:70vh}
 .cb-c{box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .cb-c.e{background:linear-gradient(180deg,#e9ebee,#f4f5f7);box-shadow:inset 0 3px 6px rgba(0,0,0,.14);border-color:#b9bdc4}
 .cb-sw .col{min-width:0;padding:9px 12px}
+
+/* Station: Namen/Maschinen seitlich wischen, Kopf nur Icons (12/2026) */
+.ks-chips.ks-row1{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 40px 4px 2px;margin-right:-2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
+.ks-chips.ks-row1::-webkit-scrollbar{display:none}
+.ks-chips.ks-row1>*{flex:none;scroll-snap-align:start}
+.ks-qty1{grid-template-columns:repeat(auto-fit,minmax(0,1fr));display:flex}.ks-qty1>button{flex:1 1 0;min-width:0;height:64px}.ks-qty1 .ks-pm{flex:0 0 64px;background:var(--bg)}
+@media (max-height:790px){.ks-panel .ks-sub{margin-top:12px}.ks-qty1>button{height:56px}.ks-chips.ks-row1 button{height:50px}.ks-chips.ks-row1{min-height:56px!important}}
+.ks-chips.ks-row1{flex-shrink:0;min-height:62px;align-items:center}
+.ks-card:has(.ks-xw){padding-right:112px!important}.ks-xw{right:58px;color:var(--acc,#C2410C);margin-right:8px}.ks-xw svg{width:22px;height:22px}
+.ks-chips.ks-row1 .ks-new{min-width:200px;width:200px}
+.ks-h .ks-pbtn{width:56px;height:56px;padding:0;gap:0;justify-content:center;border-radius:50%}
+.ks-h .ks-pbtn .ks-pt,.ks-h .ks-pbtn .ks-pt2{display:none!important}
+.ks-h .ks-help .ks-hq{margin:0;width:30px;height:30px;font-size:17px}
+.ks-h .ks-prob .ks-pbi{width:34px;height:34px}.ks-h .ks-pbtn{margin:0!important;align-self:center!important;flex:none}
+@media (max-width:520px){.ks-h .ks-pbtn{width:48px;height:48px}}
 </style>
 </head>
 <body>
@@ -10579,7 +10594,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.03-3';
+  const APP_VER = '2026.12.03-4';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
@@ -11220,7 +11235,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       foot = back + `<button type="button" class="ks-b go" data-ks="kpStep" data-n="3">${t ? 'Weiter' : 'Ohne Werkzeug weiter'}${IC_NEXT}</button>`;
     } else if (st === 3) {
       body = `<h3 class="kp-q">Wer meldet?</h3><p class="kp-hint">Namen antippen.</p>
-        <div class="ks-chips">${ppl.map(p => `<button type="button" data-ks="who" data-v="${esc(p)}" aria-pressed="${KS.who === p}">${esc(p)}</button>`).join('')}${KS.who && !ppl.includes(KS.who) ? `<button type="button" data-ks="who" data-v="${esc(KS.who)}" aria-pressed="true">${esc(KS.who)}</button>` : ''}<input id="kpWho" class="ks-new" placeholder="${ppl.length ? '+ Anderer Name' : 'Dein Name'}" autocomplete="off" enterkeyhint="done"></div>`;
+        <div class="ks-chips ks-row1">${ppl.map(p => `<button type="button" data-ks="who" data-v="${esc(p)}" aria-pressed="${KS.who === p}">${esc(p)}</button>`).join('')}${KS.who && !ppl.includes(KS.who) ? `<button type="button" data-ks="who" data-v="${esc(KS.who)}" aria-pressed="true">${esc(KS.who)}</button>` : ''}<input id="kpWho" class="ks-new" placeholder="${ppl.length ? '+ Anderer Name' : 'Dein Name'}" autocomplete="off" enterkeyhint="done"></div>`;
       foot = back + `<button type="button" class="ks-b go" data-ks="kpStep" data-n="4">${KS.who ? 'Weiter' : 'Ohne Namen weiter'}${IC_NEXT}</button>`;
     } else {
       const sum = (n, k, v) => `<button type="button" class="kp-sum" data-ks="kpStep" data-n="${n}"><small>${k}</small><b>${v}</b><span>Ändern</span></button>`;
@@ -11259,6 +11274,8 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     const t = catTool(r); t.id = newId(); t.createdAt = Date.now(); t.stNew = Date.now(); t.stPending = 1; t.src = 'station';
     delete t.stock; delete t.min; S.lib.push(t); ksPick(t, viaScan);
   }
+  function ksPeople() { const rec = (S.moves || []).filter(m => m.who).sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(m => m.who);
+    return [...new Set([...rec, ...(S.meta.people || [])].map(x => String(x).trim()).filter(Boolean))].slice(0, 60); }
   function ksPick(t, viaScan) {
     clearInterval(KS.cdTimer);
     KS.t = t.id; KS.n = 1; KS.step = 'tool'; KS.mode = 'aus'; KS.ref = ''; KS.cond = ''; KS.q = ''; KS.done = null; KS.mach = t.mach ? U(t.mach) : '';
@@ -11314,20 +11331,18 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       return;
     }
     if (KS.step === 'tool') {
-      const ppl = peopleList(), mch = machList(), over = hasStock(t) && KS.n > t.stock;
+      const ppl = ksPeople(), mch = machList(), over = hasStock(t) && KS.n > t.stock;
       const catTag = t.stPending ? '<span class="chipl ks-cattag">Aus BIOS-Katalog</span>' : '';
       P.innerHTML = `<div class="ks-card">${thumb(t.img, 'big', t)}<div class="i"><small>${esc(t.type || 'WERKZEUG')}</small><b>${esc(shortName(t) || fullName(t))}</b>
-          <div class="ks-meta">${catTag}${t.loc ? `<span class="chipl loc">${IC_HOME}${esc(U(t.loc))}</span>` : ''}${ksStock(t)}</div></div><button type="button" class="ks-x" data-ks="cancel" aria-label="Abbrechen">${IC_X}</button></div>
+          <div class="ks-meta">${catTag}${t.loc ? `<span class="chipl loc">${IC_HOME}${esc(U(t.loc))}</span>` : ''}${ksStock(t)}</div></div><button type="button" class="ks-x ks-xw" data-ks="kpOpen" data-id="${t.id}" aria-label="Problem mit diesem Werkzeug">${KS_WARN}</button><button type="button" class="ks-x" data-ks="cancel" aria-label="Abbrechen">${IC_X}</button></div>
         ${modeSw}
         <div class="ks-sub">Wie viele?</div>
-        <div class="ks-qty">${[1, 2, 3, 4, 5, 10].map(n => `<button type="button" data-ks="n" data-n="${n}" aria-pressed="${KS.n === n}">${n}</button>`).join('')}</div>
-        <div class="ks-step"><button type="button" data-ks="minus" aria-label="weniger">−</button><span class="mono" id="ksN">${KS.n}</span><button type="button" data-ks="plus" aria-label="mehr">+</button></div>
+        <div class="ks-qty ks-qty1"><button type="button" class="ks-pm" data-ks="minus" aria-label="weniger">−</button>${[1, 2, 3, 4, 5, 10].map(n => `<button type="button" data-ks="n" data-n="${n}" aria-pressed="${KS.n === n}">${n}</button>`).join('')}${[1, 2, 3, 4, 5, 10].includes(KS.n) ? '' : `<button type="button" data-ks="n" data-n="${KS.n}" aria-pressed="true">${KS.n}</button>`}<button type="button" class="ks-pm" data-ks="plus" aria-label="mehr">+</button></div>
         ${over ? `<p class="ks-warn">Laut Bestand nur ${t.stock} da – wird trotzdem gebucht</p>` : ''}
         <div class="ks-sub">Wer nimmt?</div>
-        <div class="ks-chips">${ppl.map(p => `<button type="button" data-ks="who" data-v="${esc(p)}" aria-pressed="${KS.who === p}">${esc(p)}</button>`).join('')}${KS.who && !ppl.includes(KS.who) ? `<button type="button" data-ks="who" data-v="${esc(KS.who)}" aria-pressed="true">${esc(KS.who)}</button>` : ''}
+        <div class="ks-chips ks-row1">${ppl.map(p => `<button type="button" data-ks="who" data-v="${esc(p)}" aria-pressed="${KS.who === p}">${esc(p)}</button>`).join('')}${KS.who && !ppl.includes(KS.who) ? `<button type="button" data-ks="who" data-v="${esc(KS.who)}" aria-pressed="true">${esc(KS.who)}</button>` : ''}
           <input id="ksWho" class="ks-new" placeholder="${ppl.length ? '+ Anderer Name' : 'Dein Name'}" autocomplete="off" enterkeyhint="done"></div>
-        ${mch.length ? `<div class="ks-sub">Maschine <span>(optional)</span></div><div class="ks-chips">${mch.map(m => `<button type="button" data-ks="mach" data-v="${esc(m)}" aria-pressed="${KS.mach === m}">${esc(m)}</button>`).join('')}</div>` : ''}
-        <button type="button" class="ks-prob" data-ks="kpOpen" data-id="${t.id}">${KS_WARN} Problem mit diesem Werkzeug</button>
+        ${mch.length ? `<div class="ks-sub">Maschine <span>(optional)</span></div><div class="ks-chips ks-row1">${mch.map(m => `<button type="button" data-ks="mach" data-v="${esc(m)}" aria-pressed="${KS.mach === m}">${esc(m)}</button>`).join('')}</div>` : ''}
         <div class="ks-foot"><button type="button" class="ks-b ghost" data-ks="cancel">Abbrechen</button><button type="button" class="ks-b go" data-ks="book" ${KS.who ? '' : 'disabled'}>${KS.who ? `Entnehmen · ${KS.n} Stk` : 'Erst Namen wählen'}</button></div>`;
       return;
     }
