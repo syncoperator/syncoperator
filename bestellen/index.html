@@ -1321,6 +1321,14 @@ html.intro-on .intro{display:flex}
 .td2-p{display:flex;align-items:center;gap:12px;padding:9px 12px 9px 14px;border-bottom:1px solid var(--line);cursor:pointer}.td2-p:last-child{border-bottom:0}
 .td2-p>svg{width:18px;height:18px;color:var(--muted);flex:none;margin:0 8px}.td2-p .td2-t b{font-size:13.5px;font-weight:600}.td2-p .td2-t small{font-size:11.5px}.td2-p .td2-go{font-size:18px}
 @media (min-width:900px){.td2-pf2{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));border:0;background:none;gap:8px}.td2-p{border:1px solid var(--line);border-radius:12px;background:var(--card)}.td2-p:last-child{border-bottom:1px solid var(--line)}.td2-sec.mute{margin:4px 2px 0}}
+
+.td2-tabs{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--fg) 7%,transparent);margin-bottom:8px}
+.td2-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;height:40px;border:0;border-radius:10px;background:none;color:var(--muted);font:700 13.5px inherit;cursor:pointer;text-transform:none;letter-spacing:0}
+.td2-tabs button[aria-selected="true"]{background:var(--card);color:var(--fg);box-shadow:0 2px 8px rgba(17,18,20,.1)}
+.td2-tabs i{font:700 11px var(--f-mono);font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:7px;display:grid;place-items:center}
+.td2-tabs i.crit{background:#E24B4A;color:#fff}.td2-tabs i.warn{background:#FAC775;color:#633806}.td2-tabs i.mute{background:color-mix(in srgb,var(--fg) 14%,transparent);color:var(--fg)}
+.td2-pfw{display:none}
+@media (min-width:900px){.td2-pfw{display:grid;gap:8px}}
 /* Glas-Panel */
 .intro.isc-on .ln{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-bottom:14px;border-radius:30px;background:linear-gradient(180deg,color-mix(in srgb,var(--card) 48%,transparent),color-mix(in srgb,var(--card) 74%,transparent) 240px);-webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15);border:1px solid color-mix(in srgb,var(--card) 65%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 18px 50px rgba(17,18,20,.16);transform:translateY(calc(100% + 30px))}
 .intro.isc-on.ph2 .ln{transform:none}
@@ -8244,6 +8252,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   }
   let homeStat = false; try { homeStat = localStorage.getItem('cititool_home_stat') === '1'; } catch {}
   // Start: kurze Liste „Was ist zu tun“ – jede Zeile führt an die richtige Stelle
+  const TD = { tab: '' };
   function todoHTML(cart, oldCart, lowS, open) {   // Zu tun: Jetzt · Heute · Pflege (12/2026)
     if (!S.lib.length) return '';
     const late = open.filter(orderLate), wait = open.length - late.length, J = [], H = [], P = [];
@@ -8273,10 +8282,14 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const row = o => `<div class="td2-r ${o.k}" ${o.go} role="button" tabindex="0"><span class="td2-i">${ic(o.i)}</span><span class="td2-t"><b>${o.t}</b>${o.s ? `<small>${o.s}</small>` : ''}</span>${o.act ? `<button type="button" class="td2-a ${o.k === 'crit' ? 'pri' : ''}" ${o.act}>${o.actL}</button>` : '<span class="td2-go">›</span>'}</div>`;
     const tile = o => `<div class="td2-k ${o.k}" ${o.go} role="button" tabindex="0"><span class="td2-kh">${ic(o.i)}<b>${o.n}</b></span><span class="td2-kt"><b>${o.t.replace(/^\d+ /, '')}</b>${o.s ? `<small>${o.s}</small>` : ''}</span></div>`;
     const urgent = J.length;
-    const pf = P.length ? `<div class="td2-sec mute">PFLEGE</div><div class="td2-pf2">${P.map(([a, l, sub, i]) => `<div class="td2-p" data-home="${a}" role="button" tabindex="0">${ic(i || 'name')}<span class="td2-t"><b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="td2-go">›</span></div>`).join('')}</div>` : '';
+    const prow = ([a, l, sub, i]) => `<div class="td2-p" data-home="${a}" role="button" tabindex="0">${ic(i || 'name')}<span class="td2-t"><b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="td2-go">›</span></div>`;
+    const tabs = [['j', 'Jetzt', J, 'crit'], ['h', 'Heute', H, 'warn'], ['p', 'Pflege', P, 'mute']].filter(x => x[2].length);
+    const cur = tabs.some(x => x[0] === TD.tab) ? TD.tab : tabs[0][0], ct = tabs.find(x => x[0] === cur);
+    const body = cur === 'p' ? `<div class="td2-pf2">${P.map(prow).join('')}</div>` : `<div class="td2-g">${ct[2].map(row).join('')}</div>`;
+    const pfT = P.length ? `<div class="td2-pfw"><div class="td2-sec mute">PFLEGE</div><div class="td2-pf2">${P.map(prow).join('')}</div></div>` : '';
     return `<div class="td2"><div class="td2-h"><b>Zu tun</b><span>${J.length + H.length} Aufgabe${J.length + H.length === 1 ? '' : 'n'}${urgent ? ` · <em>${urgent} dringend</em>` : ''}</span></div>
-      <div class="td2-list">${J.length ? `<div class="td2-sec crit">JETZT</div><div class="td2-g">${J.map(row).join('')}</div>` : ''}${H.length ? `<div class="td2-sec warn">HEUTE</div><div class="td2-g">${H.map(row).join('')}</div>` : ''}</div>
-      <div class="td2-tiles">${[...J, ...H].map(tile).join('')}</div>${pf}</div>`;
+      <div class="td2-list"><div class="td2-tabs" role="tablist" style="--n:${tabs.length}">${tabs.map(([k, l, L, c]) => `<button type="button" role="tab" aria-selected="${k === cur}" data-home="tdtab:${k}">${l}<i class="${c}">${L.length}</i></button>`).join('')}</div>${body}</div>
+      <div class="td2-tiles">${[...J, ...H].map(tile).join('')}</div>${pfT}</div>`;
   }
   function renderHome() {
     const cart = cartItems(), od = overdue(), rd = remindDays();
@@ -8351,6 +8364,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const b = e.target.closest('[data-home]'); if (!b) return;
     const a = b.dataset.home;
     if (a === 'we' || a === 'bday' || a === 'leih' || a === 'tg') { wsOpen(a); return; }
+    if (a.startsWith('tdtab:')) { TD.tab = a.slice(6); renderHome(); return; }
     if (a === 'pftog') { lsSet('cititool_td_pf', lsGet('cititool_td_pf') === '1' ? '' : '1'); renderHome(); return; }
     if (a === 'bios') { biosRenderFb(); $('biosSheet').hidden = false; return; }
     if (a === 'backup') { $('exportBtn').click(); return; }
@@ -11271,7 +11285,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.04-10';
+  const APP_VER = '2026.12.04-11';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
