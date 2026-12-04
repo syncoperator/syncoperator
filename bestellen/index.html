@@ -1315,6 +1315,12 @@ html.intro-on .intro{display:flex}
  .td2-pf{border:0;background:none}.td2-pf .td2-pfh{display:none}.td2-pf .td2-pfl{display:flex;padding:0}
  .td2-pf::before{content:'PFLEGE';display:block;font:700 10px var(--f-mono);letter-spacing:.14em;color:var(--muted);margin:4px 2px 8px}
 }
+
+.td2-sec.mute{color:var(--muted);margin-top:8px}
+.td2-pf2{display:grid;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--card) 55%,transparent);overflow:hidden}
+.td2-p{display:flex;align-items:center;gap:12px;padding:9px 12px 9px 14px;border-bottom:1px solid var(--line);cursor:pointer}.td2-p:last-child{border-bottom:0}
+.td2-p>svg{width:18px;height:18px;color:var(--muted);flex:none;margin:0 8px}.td2-p .td2-t b{font-size:13.5px;font-weight:600}.td2-p .td2-t small{font-size:11.5px}.td2-p .td2-go{font-size:18px}
+@media (min-width:900px){.td2-pf2{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));border:0;background:none;gap:8px}.td2-p{border:1px solid var(--line);border-radius:12px;background:var(--card)}.td2-p:last-child{border-bottom:1px solid var(--line)}.td2-sec.mute{margin:4px 2px 0}}
 /* Glas-Panel */
 .intro.isc-on .ln{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-bottom:14px;border-radius:30px;background:linear-gradient(180deg,color-mix(in srgb,var(--card) 48%,transparent),color-mix(in srgb,var(--card) 74%,transparent) 240px);-webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15);border:1px solid color-mix(in srgb,var(--card) 65%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 18px 50px rgba(17,18,20,.16);transform:translateY(calc(100% + 30px))}
 .intro.isc-on.ph2 .ln{transform:none}
@@ -8258,17 +8264,16 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (wait) item(H, { k: '', i: 'down', n: wait, t: wait === 1 ? 'Bestellung unterwegs' : wait + ' Bestellungen unterwegs', s: 'im Zeitplan · angekommen?', go: 'data-home="we"', act: can('ein') ? 'data-home="we"' : '', actL: 'Einbuchen' });
     if (WS_ON) { const lo = loans().filter(x => x.d >= leihDays()); if (lo.length) item(H, { k: 'warn', i: 'mv', n: lo.length, t: 'Leihwerkzeug nicht zurück', s: '', go: 'data-home="leih"', act: '', actL: '' }); }
     // Pflege
-    if (can('adm')) { const L = S.lib.filter(t => isIncomplete(t) && !t.stNew); if (L.length) P.push(['libinc', `${L.length} Karte${L.length === 1 ? '' : 'n'} unvollständig`]); }
-    if (bios) P.push(['bios', `${bios} für BIOS`]);
-    if (can('adm') && CAT.rows.length) { const d = days(Math.max(CAT.ts || 0, CAT.sts || 0)); if (d >= 7) P.push(['catold', `BIOS-Katalog · ${d} Tage alt`]); }
-    if (backupDue()) { const lb = parseInt(lsGet(K.lastBackup) || '0', 10); P.push(['backup', lb ? `Backup · vor ${days(lb)} Tagen` : 'Backup · noch nie']); }
-    if (WS_ON && tgDue()) P.push(['tg', 'Tagesbericht bereit']);
+    if (can('adm')) { const L = S.lib.filter(t => isIncomplete(t) && !t.stNew); if (L.length) { const g = {}; L.forEach(t => fullMiss(t, 'p').forEach(f => g[f[1]] = (g[f[1]] || 0) + 1)); P.push(['libinc', `${L.length} Karte${L.length === 1 ? '' : 'n'} unvollständig`, 'Fehlt: ' + Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([l, c]) => `${c}× ${l}`).join(' · '), 'name']); } }
+    if (bios) item(H, { k: 'warn', i: 'list', n: bios, t: bios + ' für BIOS', s: 'Buchungen, neue Artikel, Lagerorte eintragen', go: 'data-home="bios"', act: 'data-home="bios"', actL: 'Öffnen' });
+    if (can('adm') && CAT.rows.length) { const d = days(Math.max(CAT.ts || 0, CAT.sts || 0)); if (d >= 7) P.push(['catold', 'BIOS-Katalog veraltet', `${d} Tage alt · neuen BIOS-Excel laden`, 'down']); }
+    if (backupDue()) { const lb = parseInt(lsGet(K.lastBackup) || '0', 10); P.push(['backup', 'Backup sichern', lb ? `letztes vor ${days(lb)} Tagen` : 'noch nie gesichert', 'down']); }
+    if (WS_ON && tgDue()) P.push(['tg', 'Tagesbericht bereit', 'an Telegram senden', 'print']);
     if (!J.length && !H.length && !P.length) return `<div class="allgood"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="1.6" fill="none"/><path class="draw" d="M7 11.5l2.6 2.5L15 8.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Alles im Griff</b><small>Nichts zu tun.</small></span></div>`;
     const row = o => `<div class="td2-r ${o.k}" ${o.go} role="button" tabindex="0"><span class="td2-i">${ic(o.i)}</span><span class="td2-t"><b>${o.t}</b>${o.s ? `<small>${o.s}</small>` : ''}</span>${o.act ? `<button type="button" class="td2-a ${o.k === 'crit' ? 'pri' : ''}" ${o.act}>${o.actL}</button>` : '<span class="td2-go">›</span>'}</div>`;
     const tile = o => `<div class="td2-k ${o.k}" ${o.go} role="button" tabindex="0"><span class="td2-kh">${ic(o.i)}<b>${o.n}</b></span><span class="td2-kt"><b>${o.t.replace(/^\d+ /, '')}</b>${o.s ? `<small>${o.s}</small>` : ''}</span></div>`;
-    const pfOpen = lsGet('cititool_td_pf') === '1', urgent = J.length;
-    const pf = P.length ? `<div class="td2-pf ${pfOpen ? 'open' : ''}"><div class="td2-pfh" data-home="pftog" role="button" tabindex="0"><span class="td2-i">${ic('name')}</span><span class="td2-t"><b>Pflege · ${P.length}</b><small>${P.map(x => x[1]).join(' · ')}</small></span><span class="td2-ch">›</span></div>
-      <div class="td2-pfl">${P.map(([a, l]) => `<button type="button" class="td2-chip" ${a === 'bios' ? 'data-home="bios"' : `data-home="${a}"`}>${esc(l)}</button>`).join('')}</div></div>` : '';
+    const urgent = J.length;
+    const pf = P.length ? `<div class="td2-sec mute">PFLEGE</div><div class="td2-pf2">${P.map(([a, l, sub, i]) => `<div class="td2-p" data-home="${a}" role="button" tabindex="0">${ic(i || 'name')}<span class="td2-t"><b>${esc(l)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="td2-go">›</span></div>`).join('')}</div>` : '';
     return `<div class="td2"><div class="td2-h"><b>Zu tun</b><span>${J.length + H.length} Aufgabe${J.length + H.length === 1 ? '' : 'n'}${urgent ? ` · <em>${urgent} dringend</em>` : ''}</span></div>
       <div class="td2-list">${J.length ? `<div class="td2-sec crit">JETZT</div><div class="td2-g">${J.map(row).join('')}</div>` : ''}${H.length ? `<div class="td2-sec warn">HEUTE</div><div class="td2-g">${H.map(row).join('')}</div>` : ''}</div>
       <div class="td2-tiles">${[...J, ...H].map(tile).join('')}</div>${pf}</div>`;
@@ -11266,7 +11271,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.04-9';
+  const APP_VER = '2026.12.04-10';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
