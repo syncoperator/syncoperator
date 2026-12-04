@@ -1206,6 +1206,24 @@ html.intro-on .intro{display:flex}
 :root[data-theme="dark"] .isc-i{filter:blur(5px) brightness(.32) saturate(.6)!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .isc-i{filter:blur(5px) brightness(.32) saturate(.6)!important}}
 
+
+/* Sync-Warten: Werkstatt-Bild + „Bitte warten · synchronisiert …“ (12/2026) */
+.syw{position:fixed;inset:0;z-index:190;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);color:var(--fg);--in-bg:var(--bg);opacity:0;transition:opacity .35s ease;pointer-events:auto}
+.syw.on{opacity:1}.syw[hidden]{display:none}
+.syw .isc-i{animation:none;opacity:1;filter:blur(5px) saturate(.88);transform:none}
+.syw .lgw{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px}
+.syw .mkw{width:74px;height:86px}.syw .mkw path{fill:var(--fg)}
+.syw .wm{text-transform:none;font:700 clamp(26px,7.5vw,38px)/1 var(--f-head);letter-spacing:-.015em;white-space:nowrap}
+.syw .sub2{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--muted)}
+.syw .rl{width:min(62vw,250px);height:12px;color:color-mix(in srgb,var(--fg) 35%,transparent)}
+.sw-line{display:inline-flex;align-items:center;gap:9px;margin-top:6px;padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid color-mix(in srgb,var(--card) 85%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-family:var(--f-mono);font-size:12px;letter-spacing:.04em;text-transform:none;color:var(--fg);box-shadow:0 6px 18px rgba(17,18,20,.08);animation:swIn .35s ease both}
+.sw-line i{width:9px;height:9px;border-radius:50%;background:#1D9E75;box-shadow:0 0 0 0 rgba(29,158,117,.55);animation:swPulse 1.1s ease-out infinite;flex:none}
+.sw-line.ok i{animation:none;background:#1D9E75}.sw-line.off i{animation:none;background:#E0A12B}
+.sw-line.bye{opacity:0;transform:translateY(-4px);transition:opacity .3s,transform .3s}
+@keyframes swPulse{0%{box-shadow:0 0 0 0 rgba(29,158,117,.55)}100%{box-shadow:0 0 0 9px rgba(29,158,117,0)}}
+@keyframes swIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.intro .sw-line{margin-top:2px}
+@media (prefers-reduced-motion:reduce){.sw-line i{animation:none}}
 /* Glas-Panel */
 .intro.isc-on .ln{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-bottom:14px;border-radius:30px;background:linear-gradient(180deg,color-mix(in srgb,var(--card) 48%,transparent),color-mix(in srgb,var(--card) 74%,transparent) 240px);-webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15);border:1px solid color-mix(in srgb,var(--card) 65%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 18px 50px rgba(17,18,20,.16);transform:translateY(calc(100% + 30px))}
 .intro.isc-on.ph2 .ln{transform:none}
@@ -10503,7 +10521,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     LN = { el, finish };
     if (!launch) { el.onclick = () => finish(true); setTimeout(() => finish(false), 3800); return; }
     el.onclick = e => { if (!ph2 && !e.target.closest('.ln')) toPh2(); };
-    if (quick) requestAnimationFrame(() => requestAnimationFrame(toPh2)); else setTimeout(toPh2, 2450);
+    if (quick) requestAnimationFrame(() => requestAnimationFrame(toPh2)); else setTimeout(() => { if (SW.p && !SW.done) { swLine(el.querySelector('.lg'), 'busy'); SW.p.then(r => { swLine(el.querySelector('.lg'), r); setTimeout(toPh2, r === 'ok' ? 650 : 1300); }); } else toPh2(); }, 2450);
     const ln = el.querySelector('.ln'), act = fn => { fn(); finish(true); try { navigator.vibrate && navigator.vibrate(8); } catch {} };
     ln.addEventListener('click', e => {
       const r = e.target.closest('[data-lr]'); if (r) { const id = r.dataset.lr; act(() => { setView('lib'); openDetail(id); }); return; }
@@ -10740,7 +10758,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.03-13';
+  const APP_VER = '2026.12.04-2';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
@@ -10991,7 +11009,45 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       syStatus(); renderSync();
     }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && syCode()) syncNow(false); });
+  // ---- Sync-Warten (Start / Rückkehr nach Pause) ----
+  const SW = { p: null, done: true, ov: null, hidAt: 0 };
+  function swLine(host, st) {
+    if (!host) return; let l = host.querySelector('.sw-line');
+    if (!l) { l = document.createElement('div'); l.className = 'sw-line'; l.setAttribute('role', 'status'); l.innerHTML = '<i></i><span></span>'; host.appendChild(l); }
+    l.className = 'sw-line ' + (st === 'busy' ? '' : st === 'ok' ? 'ok' : 'off');
+    l.querySelector('span').textContent = st === 'busy' ? 'Bitte warten · synchronisiert …' : st === 'ok' ? '✓ Aktuell' : 'Offline · später erneut';
+  }
+  function swOverlay(show) {
+    let o = SW.ov;
+    if (show) {
+      if (!o) {
+        o = SW.ov = document.createElement('div'); o.className = 'syw'; o.hidden = true; o.setAttribute('aria-live', 'polite');
+        o.innerHTML = `<div class="isc" aria-hidden="true"><div class="isc-f l"><div class="isc-i"></div></div><div class="isc-f p"><div class="isc-i"></div></div><div class="isc-v"></div></div>
+          <div class="lgw"><svg class="mkw" viewBox="0 0 160 186" aria-hidden="true">${CT_MARK.map(d => `<path d="${d}"/>`).join('')}</svg><span class="wm">Werkzeugausgabe</span><div class="sub2">AUSGABE · BESTELLEN · LAGER</div>
+          <svg class="rl" viewBox="0 0 250 12" preserveAspectRatio="none" aria-hidden="true"><path d="${Array.from({ length: 51 }, (_, i) => `M${i * 5 + .5} 12V${i % 10 === 0 ? 0 : i % 5 === 0 ? 4 : 7}`).join('')}" stroke="currentColor" stroke-width="1" fill="none"/></svg></div>`;
+        document.body.appendChild(o);
+      }
+      swLine(o.querySelector('.lgw'), 'busy'); o.hidden = false; requestAnimationFrame(() => o.classList.add('on'));
+    } else if (o) { o.classList.remove('on'); setTimeout(() => { if (!o.classList.contains('on')) o.hidden = true; }, 380); }
+  }
+  function syncWait(kind) {   // kind: 'start' | 'back'
+    if (!syCode()) return;
+    const kiosk = document.documentElement.classList.contains('kiosk');
+    const tmo = new Promise(r => setTimeout(() => r('to'), 8000));
+    const run = (async () => { try { await syncNow(false, kiosk && kind === 'start'); while (SY.busy) await new Promise(r => setTimeout(r, 150)); } catch { return 'off'; } return (SY.err || SY.conflict) ? 'off' : 'ok'; })();
+    SW.done = false;
+    const p = SW.p = Promise.race([run, tmo]).then(r => { SW.done = true; return r === 'ok' ? 'ok' : 'off'; });
+    if (kiosk) return p;
+    let shown = false;
+    const tShow = setTimeout(() => { if (SW.done) return; if (LN && LN.el) return; shown = true; swOverlay(true); }, kind === 'start' ? 300 : 500);
+    p.then(r => { clearTimeout(tShow); if (!shown) return; swLine(SW.ov.querySelector('.lgw'), r); setTimeout(() => swOverlay(false), r === 'ok' ? 600 : 1500); });
+    return p;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { SW.hidAt = Date.now(); return; }
+    if (!syCode()) return;
+    if (SW.hidAt && Date.now() - SW.hidAt > 30000 && !SY.busy) syncWait('back'); else syncNow(false);
+  });
   window.addEventListener('online', () => { if (syCode()) syncNow(false); });
   syStatus(); envBadge(); try { lsMount(); } catch {} try { cabMount(); } catch (e) { console.error(e); } setTimeout(syJoinFromHash, 600);
   window.addEventListener('hashchange', syJoinFromHash);
@@ -11640,7 +11696,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
   document.addEventListener('visibilitychange', () => { if (!KS.on) return; if (document.hidden) ksCamStop(); else { ksCamStart(); ksWake(); } });
   window.__ksCode = ksCode;   // Test-Haken
   window.__kp = KP;
-  idbOpen().then(async () => { await loadImages(); render(); if (ksIsOn() || /[?&](kiosk|station)=1/.test(location.search)) kioskEnter(); if (IDB.db && S.lib.some(t => t.img && t.img.startsWith('data:') && !IDB.saved[t.id])) save(); updateStatus(); openFromHash(); startParams(); if (syCode()) syncNow(false); });
+  idbOpen().then(async () => { await loadImages(); render(); if (ksIsOn() || /[?&](kiosk|station)=1/.test(location.search)) kioskEnter(); if (IDB.db && S.lib.some(t => t.img && t.img.startsWith('data:') && !IDB.saved[t.id])) save(); updateStatus(); openFromHash(); startParams(); if (syCode()) syncWait('start'); });
   const lastView = (() => { try { const r = JSON.parse(localStorage.getItem('cititool_last_view') || 'null'); return r && r.v && Date.now() - r.ts < 8 * 3600e3 ? r.v : 'home'; } catch { return 'home'; } })();
   setView(lastView);
   updateStatus();
