@@ -8287,34 +8287,6 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const rows = all.map(x => `<tr><td class="nw">${x.c}</td><td class="w">${esc(x.name)}</td><td class="n">${x.soll}</td><td class="n">${x.ist}</td><td class="n">${x.ist - x.soll > 0 ? '+' : ''}${x.ist - x.soll}</td></tr>`).join('') || '<tr><td colspan="5">Keine Abweichungen.</td></tr>';
     rpPrint({ title: 'Inventur ' + c.name, html: cabPgHTML(`INVENTUR ${U(c.name)}`, `SCHUBLADEN ${D.map(d => d.L).join(' ')} · ABWEICHUNGEN · NEUER BESTAND IST GEBUCHT`, [[D.reduce((a, d) => a + (R.done[d.L].n || 0), 0), 'GEZÄHLT'], [all.length, 'ABWEICHUNGEN']], '<th>ZELLE</th><th>BEZEICHNUNG</th><th class="n">SOLL</th><th class="n">IST</th><th class="n">DIFF.</th>', rows, 5, ['GEZÄHLT VON', 'IN BIOS ERFASST AM', 'UNTERSCHRIFT']) });
   }
-  // ---- Wandplan A3 (ganzer Schrank auf einem Blatt)
-  function cabPrintWall() {
-    const c = cabCur(), D = cabList(), cells = cabCells(); if (!c || !D.length) return;
-    const n = D.length, nc = n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : 5, nr = Math.ceil(n / nc);
-    const BW = (400 - (nc - 1) * 5) / nc, BH = (240 - (nr - 1) * 5) / nr, today = new Date().toLocaleDateString('de-DE');
-    const box = d => { const gw = BW - 2, gh = BH - 17, cw = gw / d.cols, ch = gh / d.rows, fs = Math.max(5, Math.min(12, cw * 0.26, ch * 0.3)), fk = Math.max(4.2, Math.min(7, fs * 0.66));
-      let g = ''; for (let r = d.rows; r >= 1; r--) for (let k = 1; k <= d.cols; k++) { const code = `${d.L}-${k}-${r}`, L = cells[code];
-        g += L ? `<div class="wc"><i style="font-size:${fk.toFixed(1)}pt">${code}</i>${L.map(t => `<b style="font-size:${fs.toFixed(1)}pt">${esc(cabPrName(t))}</b>`).join('')}${L.length === 1 && L[0].firm ? `<s style="font-size:${fk.toFixed(1)}pt">${esc(L[0].firm)}</s>` : ''}</div>` : `<div class="wc e"><i style="font-size:${fk.toFixed(1)}pt">${code}</i></div>`; }
-      return `<div class="wd" style="height:${BH.toFixed(1)}mm"><div class="wh"><span class="wl">${d.L}</span><b>${esc(d.name || 'Schublade ' + d.L)}</b>${qrSVG(location.href.split('#')[0] + '#cab=' + d.L)}</div><div class="wsd">HINTEN</div><div class="wg" style="grid-template-columns:repeat(${d.cols},minmax(0,1fr));grid-template-rows:repeat(${d.rows},minmax(0,1fr))">${g}</div><div class="wsd">VORNE · GRIFF</div></div>`; };
-    const doc = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wandplan ${esc(c.name)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
-<style>@page{size:A3 landscape;margin:10mm}*{box-sizing:border-box}html{background:#E6E7EA}body{margin:0;padding:12px;font-family:"Instrument Sans",Arial,sans-serif;color:#000}
-.wp{width:400mm;height:277mm;background:#fff;margin:0 auto;padding:0;display:flex;flex-direction:column;gap:4mm;box-shadow:0 2px 12px rgba(0,0,0,.12)}
-.wt{display:flex;align-items:flex-end;gap:6mm;border-bottom:1mm solid #000;padding-bottom:3mm}.wt b{font-size:30pt;line-height:1;letter-spacing:-.01em}.wt span{font:600 9pt "JetBrains Mono",monospace;letter-spacing:.12em;color:#333;padding-bottom:1.5mm}.wt em{margin-left:auto;font:600 9pt "JetBrains Mono",monospace;font-style:normal;color:#333;padding-bottom:1.5mm}
-.wb{flex:1;display:grid;grid-template-columns:repeat(${nc},minmax(0,1fr));gap:5mm;align-content:start}
-.wd{border:.6mm solid #000;border-radius:2mm;display:flex;flex-direction:column;overflow:hidden}
-.wh{display:flex;align-items:center;gap:3mm;padding:1.2mm 2mm;background:#000;color:#fff;height:10mm}.wh b{font-size:12pt;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl{font:700 15pt "JetBrains Mono",monospace;background:#fff;color:#000;border-radius:1.2mm;padding:0 2.2mm}.wh svg{width:8.5mm;height:8.5mm;background:#fff;padding:.4mm;border-radius:.6mm;flex:none}
-.wsd{font:700 5.5pt "JetBrains Mono",monospace;letter-spacing:.3em;text-align:center;color:#555;height:3mm;line-height:3mm}
-.wg{flex:1;display:grid;border-top:.3mm solid #000;border-bottom:.3mm solid #000;min-height:0}
-.wc{border-right:.25mm solid #999;border-bottom:.25mm solid #999;padding:.8mm 1mm;display:flex;flex-direction:column;gap:.3mm;overflow:hidden;min-width:0}.wc i{font-style:normal;font-family:"JetBrains Mono",monospace;font-weight:700;color:#555}
-.wc b{line-height:1.1;word-break:break-word;hyphens:auto}.wc s{text-decoration:none;font-family:"JetBrains Mono",monospace;color:#333;word-break:break-all}.wc.e{background:repeating-linear-gradient(135deg,#fff 0 2mm,#f2f2f2 2mm 4mm)}
-.wf{display:flex;justify-content:space-between;font:500 7.5pt "JetBrains Mono",monospace;color:#444}
-@media print{html,body{background:#fff!important;padding:0!important}.wp{box-shadow:none;margin:0}body{zoom:1!important}}</style></head><body>
-<div class="wp"><div class="wt"><b>${esc(c.name)}</b><span>WERKZEUGAUSGABE · WANDPLAN</span><em>STAND ${today}</em></div><div class="wb">${D.map(box).join('')}</div>
-<div class="wf"><span>ZELLE = SCHUBLADE-SPALTE-REIHE · ${D.length} SCHUBLADEN</span><span>QR SCANNEN = SCHUBLADE IN DER APP ÖFFNEN</span></div></div>
-<script>(function(){function z(){var w=document.querySelector('.wp');if(!w)return;document.body.style.zoom=Math.min(1,(innerWidth-24)/w.offsetWidth)}addEventListener('resize',z);addEventListener('beforeprint',function(){document.body.style.zoom=1});addEventListener('afterprint',z);z()})()<\/script></body></html>`;
-    showDoc(doc, 'Wandplan', 'bericht');
-  }
   function cabPrint(Ls, land) {
     const D = cabAll().filter(d => Ls.includes(d.L)), cells = cabCells(); if (!D.length) return;
     const W = land ? 273 : 186, Hh = land ? 134 : 222;   // nutzbare Breite / Höhe für das Raster (mm)
@@ -8354,7 +8326,6 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       <div class="cp-fmt">${[['h', 'Hochformat', 'port'], ['q', 'Querformat', 'land']].map(([k, l, ic]) => `<button type="button" data-cp="${k}:${what}" class="${k === sug ? 'sug' : ''}">${cbIc(ic)}<span><b>${l}</b><small>${k === sug ? 'empfohlen' : 'A4 ' + (k === 'h' ? 'hoch' : 'quer')}</small></span></button>`).join('')}</div>
       ${st}
       <div class="cb-msec">ETIKETTEN & LISTEN</div>
-      ${!d ? `<div class="cb-msec">AUSHANG</div><div class="cb-mrl">${row('w:all', 'grid', 'Wandplan A3 · quer', 'Ganzer Schrank auf einem Blatt, für die Wand')}</div>` : ''}
       <div class="cb-mrl">${row('t:' + what, 'qr', 'QR-Codes aller Werkzeuge', d ? 'In Schublade ' + d.L : 'Alle Schubladen')}${row('l:' + what, 'list', 'Liste für BIOS / Inventur', 'Zelle, Werkzeug, Bestand')}${row('m:' + what, 'mini', 'Mini-QR 12 mm', 'Für Bohrer-Boxen')}</div>`;
   }
   function cabClick(e) {
@@ -8401,7 +8372,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       cabSheet('+', 'Schrank hinzufügen', C.length + ' Schrank' + (C.length === 1 ? '' : 'e') + ' vorhanden', `<div class="cb-mrl">${rw('newcab:', 'grid', 'Leerer Schrank', 'Schubladen selbst anlegen')}${!C.some(c => /schrank\s*k$/i.test(c.name)) ? rw('newcabk:', 'grid', 'Schrank K · Vorlage', '10 Schubladen, blau, freie Buchstaben') : ''}</div>`); return; }
     if (k === 'cabmenu') { const c = cabCur(); if (!c) return; const D = cabList(), rw = (a, i, t, sub, cls = '') => `<button type="button" class="cb-mr ${cls}" data-cbm="${a}">${cbIc(i)}<span><b>${t}</b><small>${sub}</small></span>${cbIc('ch')}</button>`;
       cabSheet(esc((c.name.match(/(\S+)$/) || ['', '?'])[1].slice(0, 2)), esc(c.name), D.length + ' Schubladen · ' + (D.map(d => d.L).join('') || '–'), `<div class="cb-mtl"><button type="button" class="cb-mt pri" data-cbm="new:">${cbIc('plus')}<b>Schublade</b><small>neu anlegen</small></button><button type="button" class="cb-mt" data-cbm="printall:">${cbIc('print')}<b>Drucken</b><small>alle Schubladen</small></button></div>
-        <div class="cb-msec">ZÄHLEN & AUSHANG</div><div class="cb-mrl">${rw('invr:', 'inv', 'Inventur Schublade für Schublade', (() => { const R = cabIR()[c.id]; return R ? `läuft · ${D.filter(d => R.done[d.L]).length} / ${D.length} fertig` : 'A, B, C … einzeln zählen'; })())}${rw('wand:', 'grid', 'Wandplan A3', 'Ganzer Schrank auf einem Blatt')}</div>
+        <div class="cb-msec">ZÄHLEN</div><div class="cb-mrl">${rw('invr:', 'inv', 'Inventur Schublade für Schublade', (() => { const R = cabIR()[c.id]; return R ? `läuft · ${D.filter(d => R.done[d.L]).length} / ${D.length} fertig` : 'A, B, C … einzeln zählen'; })())}</div>
         <div class="cb-msec">SCHRANK</div><div class="cb-mrl">${rw('rencab:', 'name', 'Umbenennen', esc(c.name))}${rw('colcab:', 'grid', 'Farbe', c.col === 'blau' ? 'blau → dunkel' : 'dunkel → blau')}${cabCabs().length > 1 ? rw('delcab:', 'trash', 'Schrank löschen', 'Mit Rückfrage · Karten behalten ihren Lagerort', 'crit') : ''}</div>`); return; }
     if (k === 'minall') { cabMinSheet(v); return; }
     if (k === 'scanf') { cabScanFind(); return; }
@@ -8415,7 +8386,6 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       if (nd < D.length && !confirm(`Inventur abbrechen? ${nd} gezählte Schublade(n) bleiben gebucht.`)) { cabIRSheet(); return; }
       delete cabIR()[c.id]; save(); cabRender(); toast(nd === D.length ? '✓ Inventur abgeschlossen' : 'Inventur abgebrochen'); return; }
     if (k === 'irdev') { cabIRPrint(); return; }
-    if (k === 'wand') { cabPrintWall(); return; }
     if (k === 'pick') { CB.pick = CB.pick === v ? '' : v; cabRender(); return; }
     if (k === 'go') { cabGo(v, CB.ctx); return; }
     if (k === 'prob') { CB.prob = !CB.prob; cabRender(); return; }
@@ -8498,7 +8468,6 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     $('cabPr').addEventListener('click', e => { if (e.target === $('cabPr')) { $('cabPr').hidden = true; return; }
       const b = e.target.closest('[data-cp]'); if (!b) return; const [k, w] = b.dataset.cp.split(':'); $('cabPr').hidden = true; if (k === 'x') return;
       const Ls = w === 'all' ? cabList().map(d => d.L) : [w];
-      if (k === 'w') { cabPrintWall(); return; }
       if (k === 't') { cabPrintTQR(Ls); return; }
       if (k === 'l') { cabPrintList(Ls); return; }
       if (k === 'm') { cabPrintMini(Ls); return; }
@@ -11970,7 +11939,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.08-1';
+  const APP_VER = '2026.12.08-2';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
