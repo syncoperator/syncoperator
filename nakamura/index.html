@@ -2270,6 +2270,7 @@ body.splash-an .overlay.active{z-index:100000}
 .ws-s .ws-zl:empty+.ar{margin-left:auto}
 .ws-mk{width:66px}.ws-wm{font-size:28px}
 
+.eb-xz{display:flex;align-items:center;gap:6px}.eb-xz span{font:700 12px var(--mono,monospace);color:var(--ink3,#6B6F76)}.eb-xz input{flex:1;min-width:0}
 /* Einstellblatt: Beschriftung bearbeiten */
 .eb-lin{width:100%;display:block;margin-bottom:5px;padding:5px 8px!important;border:1.5px dashed #FF4D00!important;border-radius:8px!important;background:#FFF4EE!important;
   font:700 11px var(--mono,monospace)!important;letter-spacing:.06em;text-transform:uppercase;color:#111214!important;min-height:0!important;height:auto!important}
@@ -6993,7 +6994,7 @@ function ebDefault(){return{
  order:['roh','null','msync','chk','wkz','ueber'],
  hidden:[],
  roh:{material:'',stange:'',saege:''},
- nul:{v501:'',v511:'',xoff:'',stang:'',b1:'',b2:'',b3:'',b4:'',az:'',ad:'',abst:''},
+ nul:{v501:'',v511:'',xoff:'',stx:'',stz:'',b1:'',b2:'',b3:'',b4:'',az:'',ad:'',abst:''},
  msync:[['',''],['',''],['',''],['',''],['',''],['','']],
  chk:[['Programm auf Maschine geladen (RO + RU)',0],['Werkzeuge vermessen & Korrekturen gesetzt',0],
       ['Nullpunkte kontrolliert',0],['Stangenlader eingestellt',0],
@@ -7048,7 +7049,7 @@ const EB_TITLES={roh:'Auftrag & Rohteil',null:'Nullpunkte & B-Achse',msync:'Sync
 function ebSecBody(k){
   if(k==='roh')return '<div class="eb-g3">'+ebF('Zeichnung-Nr.','kopf.num')+ebF('Bezeichnung','kopf.bez')+ebF('Maschine','kopf.masch')+'</div>'
     +'<div class="eb-g3">'+ebF('Material','roh.material')+ebF('Stangen-Ø','roh.stange','mm')+ebF('Sägelänge','roh.saege','mm')+'</div>';
-  if(k==='null')return '<div class="eb-g3">'+ebF('#501 links (RO/G54)','nul.v501','mm')+ebF('#511 rechts (RU/G55)','nul.v511','mm')+ebF('Stangenanschlag','nul.stang','mm')+'</div>'
+  if(k==='null')return '<div class="eb-g2">'+ebF('#501 links (RO/G54)','nul.v501','mm')+ebF('#511 rechts (RU/G55)','nul.v511','mm')+'</div>'+`<div class="eb-f">${ebLblLabel('nul.stang','T1216 Stangenanschlag')}<div class="eb-xz"><span>X</span><input value="${esc(eb.nul.stx||'')}" placeholder="X" inputmode="text" oninput="ebSet('nul.stx',this.value)"><span>Z</span><input value="${esc(eb.nul.stz||'')}" placeholder="Z" inputmode="text" oninput="ebSet('nul.stz',this.value)"></div></div>`
     +'<div class="eb-g2">'+ebF('B vor Werkstück','nul.b1','mm')+ebF('B auf Werkstück','nul.b2','mm')+ebF('B zurückgezogen','nul.b3','mm')+ebF('B entladen','nul.b4','mm')+'</div>'
     +'<div class="eb-g2">'+ebF('Abstech Z','nul.az','mm')+ebF('Abstech Ø','nul.ad','mm')+'</div>'
     +`<div class="eb-f">${ebLblLabel('nul.abst','Abstecher')}<div style="display:flex;gap:8px">
@@ -7162,8 +7163,11 @@ function ebPrint(){
     if(k==='roh')put(k,ROW(F((ebL('kopf.num','Zeichnung-Nr.')),eb.kopf.num),F((ebL('kopf.bez','Bezeichnung')),eb.kopf.bez),F((ebL('kopf.masch','Maschine')),eb.kopf.masch))
       +ROW(F((ebL('roh.material','Material')),eb.roh.material),F((ebL('roh.stange','Stangen-Ø')),eb.roh.stange,'mm'),F((ebL('roh.saege','Sägelänge')),eb.roh.saege,'mm')));
     else if(k==='null'){const u=eb.nul;put(k,
-      ROW(F((ebL('nul.v','#501 Ausspannl. links (RO/G54)')),u.v501,'mm'),F((ebL('nul.v','#511 Ausspannl. rechts (RU/G55)')),u.v511,'mm'),F((ebL('nul.stang','Stangenanschlag')),u.stang,'mm'))
-      +ROW(F((ebL('nul.b','B vor Werkstück')),u.b1,'mm'),F((ebL('nul.b','B auf Werkstück')),u.b2,'mm'),F((ebL('nul.b','B zurückgezogen')),u.b3,'mm'),F((ebL('nul.b','B entladen')),u.b4,'mm'))
+      ROW(F((ebL('nul.v501','#501 Ausspannl. links (RO/G54)')),u.v501,'mm'),F((ebL('nul.v511','#511 Ausspannl. rechts (RU/G55)')),u.v511,'mm'))
+      +ROW(`<div style="flex:1 1 0;min-width:0">
+    <div style="font:700 7.2pt 'JetBrains Mono',monospace;letter-spacing:.12em;color:#111;text-transform:uppercase">${E(ebL('nul.stang','T1216 Stangenanschlag'))}</div>
+    <div style="display:flex;gap:3mm;margin-top:4.6mm">${['X','Z'].map(a=>`<div style="flex:1;display:flex;align-items:flex-end;gap:1.6mm;border-bottom:.65pt solid #444;padding-bottom:.7mm;min-height:3mm"><span style="font:700 7pt 'JetBrains Mono',monospace;color:#444">${a}</span><span style="font:11pt 'JetBrains Mono',monospace">${E((a==='X'?u.stx:u.stz)||'')}</span></div>`).join('')}</div></div>`)
+      +ROW(F((ebL('nul.b1','B vor Werkstück')),u.b1,'mm'),F((ebL('nul.b2','B auf Werkstück')),u.b2,'mm'),F((ebL('nul.b3','B zurückgezogen')),u.b3,'mm'),F((ebL('nul.b4','B entladen')),u.b4,'mm'))
       +ROW(F((ebL('nul.az','Abstech Z')),u.az,'mm'),F((ebL('nul.ad','Abstech Ø')),u.ad,'mm'),
         `<div style="flex:1 1 0;min-width:0"><div style="font:700 7.2pt 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase">${esc(ebL('nul.abst','Abstecher'))}</div>
          <div style="display:flex;gap:7mm;margin-top:4.4mm;align-items:center;font:10pt 'Space Grotesk',sans-serif">
@@ -10211,7 +10215,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261209-1730';
+const APP_VER='20261209-1745';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
