@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>B-Rechner · Gegenspindel</title>
+<meta name="theme-color" content="#F2F3F5">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--acc:#FF4D00;--bg:#F2F3F5;--card:#FFFFFF;--fg:#111214;--muted:#6B6F76;--line:#E1E3E7;--soft:#ECEDF0;--ok:#1E7A46;--warn:#B45309;
+  --sh:0 1px 2px rgba(17,18,20,.05),0 6px 18px rgba(17,18,20,.06);
+  --h:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--m:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+html,body{background:var(--bg);color:var(--fg);font-family:var(--h)}
+body{padding:max(18px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.brand{display:flex;align-items:center;gap:7px;font:600 11px var(--m);letter-spacing:.1em;color:var(--muted)}
+.brand svg{width:13px;height:15px;color:var(--fg)}
+h1{font:700 28px/1.05 var(--h);letter-spacing:.01em;text-transform:uppercase;margin-top:6px;text-wrap:balance}
+h1 small{display:block;font:500 11px var(--m);letter-spacing:.08em;color:var(--muted);margin-top:7px;text-transform:none}
+.rl{display:flex;align-items:flex-end;height:10px;margin:4px 0 2px}
+.rl i{flex:1;border-left:1px solid var(--line);height:4px}.rl i:nth-child(5n+1){height:9px;border-left-color:var(--muted)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;border-radius:16px;background:var(--card);box-shadow:var(--sh)}
+.seg button{position:relative;padding:11px 6px;border:0;border-radius:12px;background:transparent;color:var(--fg);font:700 12px var(--h);letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
+.seg button.on{background:var(--fg);color:var(--card)}
+.seg button.on::after{content:"";position:absolute;left:50%;bottom:4px;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:var(--acc)}
+.card{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:16px}
+.sec{display:flex;align-items:center;gap:10px;font:700 14px var(--h);letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px}
+.num{width:24px;height:24px;border-radius:50%;background:var(--fg);color:var(--card);display:grid;place-items:center;font:700 12px var(--h);flex:none}
+.sec .r{margin-left:auto;font:500 10.5px var(--m);letter-spacing:.06em;color:var(--muted);text-transform:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f label{font:600 10.5px var(--m);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.f label b{color:var(--fg)}
+.in{display:flex;align-items:center;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:0 12px;transition:border-color .15s}
+.in:focus-within{border-color:var(--fg)}
+.in input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:600 18px var(--m);padding:12px 0;font-variant-numeric:tabular-nums}
+.in span{font:500 11px var(--m);color:var(--muted)}
+.hint{font-size:12.5px;line-height:1.45;color:var(--muted);margin-top:10px}
+.res{display:flex;flex-direction:column;gap:8px}
+.big{background:var(--fg);color:var(--card);border-radius:18px;padding:16px 16px 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.big .l{font:600 10.5px var(--m);letter-spacing:.1em;opacity:.65;text-transform:uppercase}
+.big .v{font:700 34px/1 var(--m);font-variant-numeric:tabular-nums;margin-top:8px;letter-spacing:-.01em}
+.big .v.empty{opacity:.35}
+.cp{flex:none;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;border-radius:10px;padding:8px 10px;font:600 10.5px var(--m);letter-spacing:.08em;cursor:pointer}
+.row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .l{flex:1;min-width:0;font:600 13px var(--h);letter-spacing:.03em}
+.row .l small{display:block;font:500 10.5px var(--m);color:var(--muted);letter-spacing:.03em;margin-top:2px}
+.row .v{font:700 17px var(--m);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .v.acc{color:var(--acc)}
+.fx{font:500 12px/1.7 var(--m);color:var(--fg);background:var(--soft);border-radius:12px;padding:10px 12px;overflow-x:auto;white-space:nowrap}
+.fx em{font-style:normal;color:var(--acc);font-weight:700}
+.kbar{display:flex;align-items:center;gap:10px}
+.kbar .in{flex:1}
+.btn{border:1.5px solid var(--fg);background:transparent;color:var(--fg);border-radius:14px;padding:12px 14px;font:700 12px var(--h);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.btn.k{background:var(--fg);color:var(--card)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+.ref{width:100%;border-collapse:collapse;font:500 12px var(--m);font-variant-numeric:tabular-nums}
+.ref th{text-align:left;font:600 10px var(--m);letter-spacing:.08em;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}
+.ref td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.ref td:last-child,.ref th:last-child{text-align:right}
+.tw{overflow-x:auto}
+.foot{display:flex;align-items:center;gap:10px;margin-top:6px;font:700 10.5px var(--m);letter-spacing:.14em;color:var(--acc)}
+.foot::after{content:"";flex:1;height:1px;background:var(--line)}
+[hidden]{display:none!important}
+@media (max-width:380px){.big .v{font-size:28px}.in input{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="brand"><svg viewBox="0 0 160 186"><path fill="currentColor" d="M77 5L8 45Q5 48 5 54L6 134Q6 139 13 141L71 174Q76 178 82 177L112 160L44 121Q38 117 38 110L40 66Q40 62 47 60L113 23L85 6Q81 3 77 5ZM93 45L153 80V49Q153 46 150 44L122 28ZM153 104L93 139L120 155L146 141Q153 138 153 134Z"/></svg>CITITOOL · DREHEN</div>
+    <h1>B-Rechner<small>WT-250 · Gegenspindel · Übergabe</small></h1>
+    <div class="rl" id="rl"></div>
+  </div>
+
+  <div class="seg" role="tablist" style="grid-template-columns:1fr 1fr 1fr">
+    <button type="button" class="on" data-tab="schnell">Schnell</button>
+    <button type="button" data-tab="rech">Genau</button>
+    <button type="button" data-tab="k">K</button>
+  </div>
+
+  <!-- ═══ Schnell: nur Teilelänge ═══ -->
+  <section id="t-schnell">
+    <div class="card">
+      <div class="sec"><span class="num">1</span>Teilelänge<span class="r">mehr nicht</span></div>
+      <div class="in" style="padding:0 16px"><input id="q-l" inputmode="decimal" placeholder="z. B. 73" autocomplete="off" style="font-size:30px;padding:14px 0"><span>mm</span></div>
+      <div class="hint">Länge nach dem Abstechen, inkl. Planaufmaß rechts. Alles andere kommt aus den Einstellungen unten.</div>
+    </div>
+    <div class="res" style="margin-top:12px">
+      <div class="big"><div><div class="l">B auf Werkstück</div><div class="v empty" id="q-auf">—</div></div><button class="cp" type="button" data-cp="q-auf">KOPIEREN</button></div>
+      <div class="card" style="padding:4px 14px">
+        <div class="row"><span class="l">#501 Ausspannl. links<small>L + Zuschlag links</small></span><span class="v acc" id="q-501">—</span></div>
+        <div class="row"><span class="l">#511 Ausspannl. rechts<small>aus den Einstellungen (Backen)</small></span><span class="v" id="q-511">—</span></div>
+        <div class="row"><span class="l">T1216 Stangenanschlag Z<small>−(L − Anschlag vor Teilende)</small></span><span class="v" id="q-st">—</span></div>
+        <div class="row"><span class="l">Abstech Z (G54)<small>−(L + 3.5) · Stecher 3 mm</small></span><span class="v" id="q-az">—</span></div>
+        <div class="row"><span class="l">B vor Werkstück<small>fester Wert aus den Einstellungen</small></span><span class="v" id="q-vor">—</span></div>
+        <div class="row"><span class="l">B zurückgezogen<small>G300 · 2.5 mm zurück</small></span><span class="v" id="q-zur">—</span></div>
+      </div>
+    </div>
+    <details class="card" style="margin-top:12px" id="q-set">
+      <summary class="sec" style="margin:0;cursor:pointer;list-style:none"><span class="num">⚙</span>Einstellungen<span class="r">gespeichert</span></summary>
+      <div class="g2" style="margin-top:14px">
+        <div class="f"><label>Zuschlag links</label><div class="in"><input id="q-zu" inputmode="decimal" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label><b>#511</b> rechts (Backen)</label><div class="in"><input id="q-b" inputmode="decimal" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label>Anschlag vor Teilende</label><div class="in"><input id="q-an" inputmode="decimal" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label>B vor Werkstück</label><div class="in"><input id="q-bv" inputmode="decimal" autocomplete="off"></div></div>
+      </div>
+      <div class="hint">Aus deinen Programmen: #501 − L war 35 (231850, 231852) bzw. 38 (234185) → Standard 35. #511 hängt an den Backen – nur ändern, wenn andere Backen drauf sind. Stangenanschlag: „Teilelänge −3“ → 3. B vor Werkstück war meist −600.</div>
+      <button class="btn" type="button" id="q-std" style="margin-top:12px">Standardwerte</button>
+    </details>
+  </section>
+
+  <!-- ═══ B berechnen ═══ -->
+  <section id="t-rech" hidden>
+    <div class="card">
+      <div class="sec"><span class="num">1</span>Aus dem Programm<span class="r">RO-Kopf</span></div>
+      <div class="g2">
+        <div class="f"><label><b>#501</b> Ausspannl. links</label><div class="in"><input id="a" inputmode="decimal" placeholder="98" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label><b>#511</b> Ausspannl. rechts</label><div class="in"><input id="b" inputmode="decimal" placeholder="67.15" autocomplete="off"><span>mm</span></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="sec"><span class="num">2</span>Teil</div>
+      <div class="g2">
+        <div class="f"><label><b>L</b> Teilelänge</label><div class="in"><input id="l" inputmode="decimal" placeholder="60" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label>Zugweg</label><div class="in"><input id="z" inputmode="decimal" placeholder="0" autocomplete="off"><span>mm</span></div></div>
+      </div>
+      <div class="hint">L = Länge nach dem Abstechen, inkl. Planaufmaß rechts. Zugweg nur, wenn die Gegenspindel die Stange zieht (z. B. 234446: 65), sonst leer lassen.</div>
+    </div>
+
+    <div class="res" style="margin-top:12px">
+      <div class="big"><div><div class="l">B auf Werkstück</div><div class="v empty" id="r-auf">—</div></div><button class="cp" type="button" data-cp="r-auf">KOPIEREN</button></div>
+      <div class="card" style="padding:4px 14px">
+        <div class="row" id="row-abst" hidden><span class="l">B beim Abstechen<small>auf Werkstück + Zugweg</small></span><span class="v" id="r-babst">—</span></div>
+        <div class="row"><span class="l">B zurückgezogen<small>G300 · 2.5 mm zurück</small></span><span class="v" id="r-zur">—</span></div>
+        <div class="row"><span class="l">Abstech Z (G54)<small>−(L + 3.5) · Stecher 3 mm</small></span><span class="v" id="r-az">—</span></div>
+        <div class="row"><span class="l">Abstand Spindelnasen<small>D = #501 + #511 − L</small></span><span class="v" id="r-d">—</span></div>
+      </div>
+      <div class="fx" id="fx">B auf = <em>K</em> + #501 + #511 − L − Zugweg</div>
+    </div>
+  </section>
+
+  <!-- ═══ K bestimmen ═══ -->
+  <section id="t-k" hidden>
+    <div class="card">
+      <div class="sec"><span class="num">K</span>Maschinenkonstante</div>
+      <div class="kbar"><div class="in"><input id="k" inputmode="decimal" autocomplete="off"><span>mm</span></div><button class="btn" type="button" id="k-std">Standard</button></div>
+      <div class="hint">K = B-Wert, wenn sich die Spindelnasen berühren. Wird auf diesem Gerät gespeichert. Standard −772.65 – aus 4 Programmen bestimmt (siehe unten).</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="sec"><span class="num">?</span>Aus einem fertigen Programm</div>
+      <div class="g2">
+        <div class="f"><label><b>B</b> beim Abstechen</label><div class="in"><input id="kb" inputmode="decimal" placeholder="-667.5" autocomplete="off"></div></div>
+        <div class="f"><label><b>L</b> Teilelänge</label><div class="in"><input id="kl" inputmode="decimal" placeholder="60" autocomplete="off"><span>mm</span></div></div>
+        <div class="f"><label><b>#501</b></label><div class="in"><input id="ka" inputmode="decimal" placeholder="98" autocomplete="off"></div></div>
+        <div class="f"><label><b>#511</b></label><div class="in"><input id="kc" inputmode="decimal" placeholder="67.15" autocomplete="off"></div></div>
+      </div>
+      <div class="res" style="margin-top:12px">
+        <div class="big"><div><div class="l">K aus diesem Programm</div><div class="v empty" id="k-r">—</div></div><button class="btn k" type="button" id="k-take" style="border-color:currentColor;background:transparent;color:inherit" hidden>ÜBERNEHMEN</button></div>
+        <div class="hint" id="k-diff"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="sec"><span class="num">✓</span>Geprüft an</div>
+      <div class="tw"><table class="ref">
+        <thead><tr><th>TEIL</th><th>#501</th><th>#511</th><th>L</th><th>B ABST.</th><th>K</th></tr></thead>
+        <tbody>
+          <tr><td>234185</td><td>98</td><td>67.15</td><td>60</td><td>−667.5</td><td>−772.65</td></tr>
+          <tr><td>231850</td><td>108</td><td>63.40</td><td>73</td><td>−674.272</td><td>−772.67</td></tr>
+          <tr><td>231852</td><td>67</td><td>61.22</td><td>32?</td><td>−676.5</td><td>−772.72</td></tr>
+          <tr><td>234446</td><td>135</td><td>126.95</td><td>98–100.5</td><td>−610 *</td><td>−772.7 ±1.3</td></tr>
+        </tbody>
+      </table></div>
+      <div class="hint">* 234446: Gegenspindel greift bei B−675 und zieht 65 mm, abgestochen wird bei B−610.</div>
+    </div>
+  </section>
+
+  <div class="foot" id="foot">K = −772.65 · NUR RECHNEN, NICHTS WIRD GESENDET</div>
+</div>
+
+<script>
+(function(){
+  const K_STD=-772.65, KEY='cititool_brechner_v1';
+  const $=id=>document.getElementById(id);
+  $('rl').innerHTML='<i></i>'.repeat(56);
+  // Speicher
+  let st={};try{st=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){st={};}
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}};
+  const num=v=>{v=String(v==null?'':v).trim().replace(',','.').replace(/[−–]/g,'-');if(v===''||v==='-'||v==='.')return NaN;const n=Number(v);return isFinite(n)?n:NaN;};
+  const fmt=n=>{if(!isFinite(n))return '—';let s=(Math.round(n*1000)/1000).toFixed(3).replace(/\.?0+$/,'');if(s.indexOf('.')<0)s+='.';return s.replace('-','−');};
+  const nc=n=>fmt(n).replace('−','-');  // für NC-Code / Kopieren
+  const getK=()=>{const k=num(st.k);return isFinite(k)?k:K_STD;};
+  // Felder füllen
+  ['a','b','l','z'].forEach(id=>{if(st[id]!=null)$(id).value=st[id];});
+  $('k').value=fmt(getK()).replace('−','-');
+  function rech(){
+    const a=num($('a').value),b=num($('b').value),l=num($('l').value),z=num($('z').value)||0,K=getK();
+    const D=a+b-l, babst=K+D, auf=babst-z;
+    $('foot').textContent='K = '+fmt(K).replace(/\.$/,'')+' · NUR RECHNEN, NICHTS WIRD GESENDET';
+    const ok=isFinite(D);
+    $('r-auf').textContent=ok?fmt(auf):'—';$('r-auf').classList.toggle('empty',!ok);
+    $('row-abst').hidden=!z;
+    $('r-babst').textContent=ok?fmt(babst):'—';
+    $('r-zur').textContent=ok?fmt(babst+2.5):'—';
+    $('r-az').textContent=isFinite(l)?fmt(-(l+3.5)):'—';
+    $('r-d').textContent=ok?fmt(D):'—';
+    $('fx').innerHTML=ok
+      ?'B auf = <em>'+fmt(K)+'</em> + '+fmt(a)+' + '+fmt(b)+' − '+fmt(l)+(z?' − '+fmt(z):'')+' = <em>'+fmt(auf)+'</em>'
+      :'B auf = <em>K</em> + #501 + #511 − L − Zugweg';
+  }
+  ['a','b','l','z'].forEach(id=>$(id).addEventListener('input',()=>{st[id]=$(id).value;save();rech();}));
+  // K
+  $('k').addEventListener('input',()=>{st.k=$('k').value;save();rech();kRech();});
+  $('k-std').addEventListener('click',()=>{delete st.k;save();$('k').value=nc(K_STD);rech();kRech();});
+  function kRech(){
+    const b=num($('kb').value),a=num($('ka').value),c=num($('kc').value),l=num($('kl').value);
+    const k=b-(a+c-l),ok=isFinite(k);
+    $('k-r').textContent=ok?fmt(k):'—';$('k-r').classList.toggle('empty',!ok);
+    $('k-take').hidden=!ok;
+    if(ok){const d=k-getK();$('k-diff').innerHTML='Abweichung zum aktuellen K: <b class="'+(Math.abs(d)<=0.2?'ok':'warn')+'">'+(d>=0?'+':'−')+Math.abs(Math.round(d*1000)/1000).toFixed(2)+' mm</b>'+(Math.abs(d)<=0.2?' – passt.':' – Teilelänge oder Zugweg prüfen.');}
+    else $('k-diff').textContent='B aus dem RU-Programm (Zeile „AUF WERKSTUECK“ bzw. Position beim Abstechen), #501 / #511 aus dem RO-Kopf.';
+  }
+  ['kb','ka','kc','kl'].forEach(id=>$(id).addEventListener('input',kRech));
+  $('k-take').addEventListener('click',()=>{const v=$('k-r').textContent.replace('−','-');st.k=v;save();$('k').value=v;rech();kRech();});
+  // Tabs
+  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+    ['schnell','rech','k'].forEach(t=>{$('t-'+t).hidden=b.dataset.tab!==t;});
+  }));
+  // Kopieren
+  document.querySelectorAll('[data-cp]').forEach(btn=>btn.addEventListener('click',()=>{
+    const t=$(btn.dataset.cp).textContent;if(t==='—')return;const v='B'+t.replace('−','-');
+    const done=()=>{btn.textContent='KOPIERT';setTimeout(()=>btn.textContent='KOPIEREN',1200);};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done,()=>{});
+  }));
+  // ── Schnell ──
+  const QD={zu:'35',b:'63.40',an:'3',bv:'-600'};
+  const qv=k=>(st['q_'+k]!=null&&String(st['q_'+k]).trim()!=='')?st['q_'+k]:QD[k];
+  ['zu','b','an','bv'].forEach(k=>{$('q-'+k).value=qv(k);$('q-'+k).addEventListener('input',()=>{st['q_'+k]=$('q-'+k).value;save();qRech();});});
+  if(st.q_l!=null)$('q-l').value=st.q_l;
+  $('q-l').addEventListener('input',()=>{st.q_l=$('q-l').value;save();qRech();});
+  $('q-std').addEventListener('click',()=>{['zu','b','an','bv'].forEach(k=>{delete st['q_'+k];$('q-'+k).value=QD[k];});save();qRech();});
+  function qRech(){
+    const L=num($('q-l').value),zu=num(qv('zu')),b=num(qv('b')),an=num(qv('an')),bv=num(qv('bv')),K=getK();
+    const ok=isFinite(L)&&L>0;
+    const a=L+zu, auf=K+a+b-L;
+    const set=(id,v)=>{$(id).textContent=ok&&isFinite(v)?fmt(v):'—';};
+    set('q-auf',auf);$('q-auf').classList.toggle('empty',!ok);
+    set('q-501',a);$('q-511').textContent=isFinite(b)?fmt(b):'—';
+    set('q-st',-(L-an));set('q-az',-(L+3.5));
+    $('q-vor').textContent=isFinite(bv)?fmt(bv):'—';
+    set('q-zur',auf+2.5);
+  }
+  $('k').addEventListener('input',qRech);$('k-std').addEventListener('click',qRech);$('k-take').addEventListener('click',qRech);
+  rech();kRech();qRech();
+})();
+</script>
+</body>
+</html>
