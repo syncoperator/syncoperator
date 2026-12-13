@@ -10457,7 +10457,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261213-1415';
+const APP_VER='20261213-1500';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
@@ -11770,6 +11770,14 @@ body.dark #calc-body.rc10 .rc-dir.on{background:#EDEFF3;color:#111214}
 #s2.s2-wide.s2-test>.s2-ed{grid-column:1}
 #m-sim.s2-tmode .s2-seg button.on{background:var(--card);color:var(--ink);border-color:var(--line2)}
 #s2.s2-test .s2-code{display:none!important}
+#s2 .s2-roh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:7px 10px}
+#s2 .s2-roh>b{font:700 9.5px var(--mono);letter-spacing:.14em;color:var(--ink3)}
+#s2 .s2-rs{display:flex;gap:2px;background:var(--bg);border-radius:10px;padding:3px}
+#s2 .s2-rs button{border:0;background:none;border-radius:8px;padding:6px 10px;font:700 12px var(--sans);color:var(--ink3);cursor:pointer}
+#s2 .s2-rs button.on{background:#111214;color:#fff}
+#s2 .s2-roh label{display:flex;align-items:center;gap:5px;font:700 11px var(--mono);color:var(--ink2,#444)}
+#s2 .s2-roh input{width:64px;padding:7px 8px;border:1px solid var(--line2);border-radius:9px;font:600 13px var(--mono);text-align:center;background:var(--bg);color:var(--ink)}
+#s2.s2-wide>.s2-roh,#s2.s2-wide>.s2-ed{grid-column:1}
 /* RECHNER-SEITE */
 #m-calc.rp-on .sheet-title,#m-calc.rp-on .sheet>.sheet-bar{display:none}
 body:not(.rc-wide) #m-calc.rp-on.active{align-items:stretch;justify-content:stretch;background:var(--bg)}
@@ -12455,9 +12463,11 @@ function parse(kanal,over){
   const lines=code.split(/\r?\n/);
   const ch={kanal,tools:[],waits:[],warns:[],total:0,lines};
   let cur=null,g=0,x=null,z=null,F=null,feedMode=99,S96=null,Sv=null,smax=99999,t=0,pendA=null,wcs=null;
+  let yv=0,Cv=0,cyc=null,cycD=null;
   const push=(seg)=>{
     if(!cur)return;
-    const r0=seg.x0/2,r1=seg.x1/2;let len=Math.hypot(seg.z1-seg.z0,r1-r0);
+    if(seg.y0==null){seg.y0=yv;seg.y1=yv;}seg.C=Cv;
+    const r0=seg.x0/2,r1=seg.x1/2;let len=Math.hypot(seg.z1-seg.z0,r1-r0,(seg.y1-seg.y0));
     if((seg.g===2||seg.g===3)&&seg.R)len=len*1.08;
     let dt;
     if(seg.g===0)dt=len/RAPID+0.05;
@@ -12487,13 +12497,23 @@ function parse(kanal,over){
     const tm=nc.match(/T(\d{4})/);
     if(tm){cur={wcs,id:'T'+tm[1],line:i,segs:[],desc:((raw.match(/\(([^)]*)\)/)||[])[1]||'').trim(),t0:t};t+=TCHG;cur.t0=t-TCHG;ch.tools.push(cur);x=null;z=null;g=0;pendA=null;continue;}
     if(!cur)continue;
-    if(/G7[0-6](?!\d)|G8[0-9](?!\d)|G9[2](?!\d)/.test(nc))continue;
+    {const cm=nc.replace(/,\s?C-?\d*\.?\d+/g,'').match(/C(-?\d*\.?\d+)(?![\d.])/g);if(cm){Cv=parseFloat(cm[cm.length-1].slice(1));}}
+    if(/G80(?!\d)/.test(nc)){cyc=null;cycD=null;}
+    {const q=nc.match(/G8([3-9])(?!\d)/);if(q){cyc=(+q[1]<=6)?'ax':'rad';cycD=null;}}
+    if(/G7[0-6](?!\d)|G9[2](?!\d)/.test(nc))continue;
+    if(cyc&&x!=null&&z!=null){const xq=nc.match(/X(-?\d*\.?\d+)/),zq=nc.match(/Z(-?\d*\.?\d+)/);
+      if(cyc==='ax'){if(zq)cycD=+zq[1];const px=xq?+xq[1]:x;if(cycD!=null&&(xq||zq||/C-?\d/.test(nc))){if(px!==x){push({x0:x,z0:z,x1:px,z1:z,g:0,line:i});x=px;}push({x0:x,z0:z,x1:x,z1:cycD,g:1,line:i,cyc:1});push({x0:x,z0:cycD,x1:x,z1:z,g:0,line:i,cyc:1});}}
+      else{if(xq)cycD=+xq[1];const pz=zq?+zq[1]:z;if(cycD!=null&&(xq||zq||/C-?\d/.test(nc))){if(pz!==z){push({x0:x,z0:z,x1:x,z1:pz,g:0,line:i});z=pz;}push({x0:x,z0:z,x1:cycD,z1:z,g:1,line:i,cyc:1});push({x0:cycD,z0:z,x1:x,z1:z,g:0,line:i,cyc:1});}}
+      continue;}
+    if(/G8[0-9](?!\d)/.test(nc))continue;
+    const ymt=nc.match(/Y(-?\d*\.?\d+)/);
     const gm=nc.match(/G0?([0-3])(?!\d)/);if(gm)g=+gm[1];
     const xm=nc.match(/X(-?\d*\.?\d+)/),zm=nc.match(/Z(-?\d*\.?\d+)/),um=nc.match(/U(-?\d*\.?\d+)/),wm2=nc.match(/W(-?\d*\.?\d+)/);
     const am=nc.match(/,\s?A(-?\d*\.?\d+)/),rm=nc.match(/(?:^|[^,])R(\d*\.?\d+)/);
     let nx=xm?+xm[1]:(um&&x!=null?x+(+um[1]):null),nz=zm?+zm[1]:(wm2&&z!=null?z+(+wm2[1]):null);
     if(am&&nx==null&&nz==null&&x!=null&&z!=null){pendA=+am[1];continue;}
-    if(nx==null&&nz==null)continue;
+    if(nx==null&&nz==null){if(ymt&&x!=null&&z!=null){const ny=+ymt[1];if(ny!==yv){push({x0:x,z0:z,x1:x,z1:z,g,line:i,y0:yv,y1:ny});yv=ny;}}continue;}
+    if(ymt)yv=+ymt[1];
     if(x==null||z==null){x=nx!=null?nx:x;z=nz!=null?nz:z;if(x==null||z==null){continue;}if(nx!=null&&nz!=null&&cur.segs.length===0){}continue;}
     if(am&&g!==0){const a=(+am[1])*Math.PI/180;
       if(nx!=null&&nz==null){const dr=(nx-x)/2;const tn=Math.tan(a);nz=Math.abs(tn)>1e-6?z+dr/tn:z;}
@@ -12541,13 +12561,15 @@ function rohDia(ch){let d=0;try{const p=P();if(p&&p.rohteil&&p.rohteil.dia>0)d=+
   if(!d){try{const v=parseFloat(S(eb&&eb.roh&&eb.roh.stange).replace(',','.'));if(v>0)d=v;}catch(e){}}
   if(!d){let m=0;ch.segs.forEach(s=>{if(s.g&&s.tool.main&&!/fraes|anschlag/.test(s.tool.kind))m=Math.max(m,s.x0,s.x1);});d=Math.ceil(m)+1;}
   return d;}
+function rohT(){try{const p=P();return (p&&p.rohteil)||{};}catch(e){return {};}}
+function rohDi(){const r=rohT();return r.art==='rohr'&&+r.di>0?+r.di:0;}
 function prep(ch){
   const R0=rohDia(ch)/2;let zmin=0,zmax=0;
   ch.tools.forEach(tl=>{if(tl.kind!=='aussen'||tl.kwd)return;let mx=0,ax=false;tl.segs.forEach(q=>{if(q.g){mx=Math.max(mx,Math.abs(q.x0),Math.abs(q.x1));if(Math.abs(q.z1-q.z0)>1)ax=true;}});if(ax&&mx>0&&mx<0.62*2*R0)tl.kind='innen';});
   ch.segs.forEach(s=>{if(s.g&&s.tool.main&&!/fraes|anschlag/.test(s.tool.kind)){zmin=Math.min(zmin,s.z0,s.z1);zmax=Math.max(zmax,s.z0,s.z1);}});
   if(ch.dir<0){zmax=0;zmin=zmin-1;}else{zmin=0;zmax=zmax+1;}
   const res=0.05,n=Math.max(10,Math.round((zmax-zmin)/res));
-  const M={R0,zmin,zmax,res,n,samples:[]};
+  const M={R0,Ri0:Math.min(rohDi()/2,R0-0.5),zmin,zmax,res,n,samples:[]};if(M.Ri0<0)M.Ri0=0;
   ch.segs.forEach((s,si)=>{if(!s.g||!s.tool.main||/fraes|anschlag/.test(s.tool.kind))return;if(s.tool.kind==='bohrer'&&Math.abs(s.x1-s.x0)>0.5)return;const tl=s.tool;const pts=s.pts;
     for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const m=Math.max(1,Math.ceil(L/0.04));
       for(let j=0;j<=m;j++){const f=j/m;const z=a[0]+(b[0]-a[0])*f,r=a[1]+(b[1]-a[1])*f;const tt=s.t0+(s.t1-s.t0)*((k+f)/(pts.length-1));
@@ -12558,7 +12580,7 @@ function prep(ch){
 function state(ch,t){
   const M=ch.M;const col=z=>Math.floor((z-M.zmin)/M.res);
   let C=ch._st;
-  if(!C||t<C.t){C=ch._st={t:-1,i:0,Ro:M.init?Float32Array.from(M.init.Ro):new Float32Array(M.n).fill(M.R0),Ri:M.init?Float32Array.from(M.init.Ri):new Float32Array(M.n).fill(0)};}
+  if(!C||t<C.t){C=ch._st={t:-1,i:0,Ro:M.init?Float32Array.from(M.init.Ro):new Float32Array(M.n).fill(M.R0),Ri:M.init?Float32Array.from(M.init.Ri):new Float32Array(M.n).fill(M.Ri0||0)};}
   const S2s=M.samples;let i=C.i;
   while(i<S2s.length&&S2s[i][0]<=t){const q=S2s[i];cut(ch,C.Ro,C.Ri,col,q[1],q[2],ch.segs[q[3]].tool);i++;}
   C.i=i;C.t=t;return {Ro:C.Ro,Ri:C.Ri};
@@ -12616,7 +12638,7 @@ function initRU(A,B){
 /* ── Prüfung ── */
 function checks(ch){
   const out=[];const M=ch.M;if(!M)return out;
-  const Ro=M.init?Float32Array.from(M.init.Ro):new Float32Array(M.n).fill(M.R0),Ri=M.init?Float32Array.from(M.init.Ri):new Float32Array(M.n).fill(0);const col=z=>Math.floor((z-M.zmin)/M.res);
+  const Ro=M.init?Float32Array.from(M.init.Ro):new Float32Array(M.n).fill(M.R0),Ri=M.init?Float32Array.from(M.init.Ri):new Float32Array(M.n).fill(M.Ri0||0);const col=z=>Math.floor((z-M.zmin)/M.res);
   let v501=NaN;try{ebLoad();v501=parseFloat(S(eb.nul.v501).replace(',','.'));}catch(e){}
   let si=0;const smp=M.samples;let nG0=0,nZ=0;
   ch.segs.forEach((s,k)=>{
@@ -12647,7 +12669,7 @@ function build(){
   const box=document.createElement('div');box.id='s2';
   box.innerHTML='<div class="s2-tabs"><button data-m="teil" onclick="s2Mode(\'teil\')">TEIL</button><button data-m="test" onclick="s2Mode(\'test\')">SCHREIBEN · TEST</button><button data-m="bahnen" onclick="s2Mode(\'bahnen\')">BAHNEN · BEARBEITEN</button></div>'
     +'<div id="s2-lanes" class="s2-lanes"></div>'
-    +'<div id="s2-cvs" class="s2-cvs"></div>'+'<div id="s2-ed" class="s2-ed"></div>'
+    +'<div id="s2-cvs" class="s2-cvs"></div>'+'<div id="s2-roh" class="s2-roh"></div>'+'<div id="s2-ed" class="s2-ed"></div>'
     +'<div id="s2-live" class="s2-live"></div><div id="s2-line" class="s2-line"></div><div id="s2-code" class="s2-code"></div>'
     +'<div class="s2-ctl"><button onclick="s2Step(-1)">‹</button><button class="k" id="s2-play" onclick="s2Play()">'+PLAY+'</button><button onclick="s2Step(1)">›</button>'
     +'<div class="s2-tl" id="s2-tl"></div><button class="sp" id="s2-sp" onclick="s2Speed()">1×</button><button class="sp es" id="s2-es" onclick="s2Einzel()" title="Einzelsatz (E)">EINZEL&shy;SATZ</button></div>'
@@ -12728,7 +12750,8 @@ function render(){
     h+=W.slice(0,8).map((w,i)=>'<div class="s2-ci"><span class="d '+(w.typ||'o')+'">'+(w.typ==='r'?'✕':'!')+'</span><div><b>'+H(w.t)+'</b><small>'+H(w.d)+'</small></div><button onclick="s2Show('+i+')">ZEIGEN</button></div>').join('');
     if(W.length>8)h+='<div class="s2-more">+ '+(W.length-8)+' weitere</div>';}
   ck.innerHTML='<div class="s2-chh">PRÜFUNG</div>'+h;
-  sizeCanvas();ST.t=Math.min(ST.t,tot());draw();
+  const fl=list.map(featList).join('');if(fl)ck.innerHTML+=fl;
+  rohUI();sizeCanvas();ST.t=Math.min(ST.t,tot());draw();
 }
 const cap=t=>S(t).toLowerCase().replace(/(^|[\s(\/.-])([a-zäöüß])/g,(m,a,b)=>a+b.toUpperCase());
 function sizeCanvas(){document.querySelectorAll('#s2-cvs canvas').forEach(cv=>{const w=cv.clientWidth||cv.parentElement.clientWidth;const wide=document.getElementById('s2')&&document.getElementById('s2').classList.contains('s2-wide');const vh=window.innerHeight;const h=ST.both?(wide?Math.round(Math.min(w*0.62,vh*0.36)):Math.round(w*0.62)):(wide?Math.round(Math.min(w*0.55,vh*0.6)):Math.min(320,Math.round(w*0.66)));
@@ -12790,6 +12813,7 @@ function drawCh(cv,c,l,seg,f){
   else{ctx.fillStyle='#F6E7DC';ctx.fillRect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);
   ctx.save();ctx.beginPath();ctx.rect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);ctx.clip();ctx.strokeStyle='#ECCDB7';ctx.lineWidth=1.4;
   for(let k=-h;k<w+h;k+=6){ctx.beginPath();ctx.moveTo(k,Y(R0));ctx.lineTo(k+2*R0*sc,Y(-R0));ctx.stroke();}ctx.restore();}
+  if(M.Ri0>0.05){ctx.fillStyle='#fff';ctx.fillRect(Math.min(x0,x1),Y(M.Ri0),Math.abs(x1-x0),2*M.Ri0*sc);ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#D7B9A3';ctx.beginPath();ctx.moveTo(Math.min(x0,x1),Y(M.Ri0));ctx.lineTo(Math.max(x0,x1),Y(M.Ri0));ctx.moveTo(Math.min(x0,x1),Y(-M.Ri0));ctx.lineTo(Math.max(x0,x1),Y(-M.Ri0));ctx.stroke();ctx.restore();}
   // Futter
   const jz=c.dir<0?M.zmin:M.zmax,jw=Math.max(14,6*sc),jx=c.dir<0?X(jz)-jw:X(jz);
   ctx.fillStyle='#C9CDD3';rr(ctx,jx,Y(R0)-Math.max(10,4*sc),jw,Math.max(10,4*sc)+R0*sc*0.35,3);rr(ctx,jx,Y(-R0)-R0*sc*0.35,jw,Math.max(10,4*sc)+R0*sc*0.35,3);
@@ -12800,9 +12824,10 @@ function drawCh(cv,c,l,seg,f){
   if(ST.v3)draw3D(ctx,RUN,zx,Y,sc,M,w,h,cy);
   else{ctx.fillStyle='#3A3D43';ctx.beginPath();
     RUN.forEach(([k0,k1,o,i])=>{if(o-i<=0.02)return;const xa=zx(k0),xb=zx(k1+1);const x=Math.min(xa,xb)-0.3,wd=Math.abs(xb-xa)+0.6;ctx.rect(x,Y(o),wd,(o-i)*sc);ctx.rect(x,Y(i,-1),wd,(o-i)*sc);});ctx.fill();}
+  drawFeat(ctx,c,l,X,Y,sc,Ro,M);
   // Achse
   ctx.strokeStyle='#9AA0A8';ctx.setLineDash([7,4,1,4]);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle='#6B6F76';ctx.font='700 8px ui-monospace,monospace';ctx.textAlign=c.dir<0?'right':'left';ctx.fillText('Ø'+(+(R0*2).toFixed(1))+' ROH',c.dir<0?X(M.zmax)+0:X(M.zmin),Y(R0)-3);
+  ctx.fillStyle='#6B6F76';ctx.font='700 8px ui-monospace,monospace';ctx.textAlign=c.dir<0?'right':'left';ctx.fillText('Ø'+(+(R0*2).toFixed(1))+(M.Ri0>0.05?'/Ø'+(+(M.Ri0*2).toFixed(1))+' ROHR':' ROH'),c.dir<0?X(M.zmax)+0:X(M.zmin),Y(R0)-3);
   if(!seg){drawMark(ctx,cv,c,w,h);return;}
   if(!seg.tool.main){drawMark(ctx,cv,c,w,h);ctx.fillStyle='rgba(17,18,20,.75)';ctx.font='700 10px ui-monospace,monospace';ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(0,h-padB-18,w,16);ctx.fillStyle='#7C3AED';ctx.fillText(seg.tool.label+' arbeitet an Spindel '+(seg.tool.wcs==='G54'?'links (G54)':'rechts (G55)'),w/2,h-padB-6);return;}
   // Bahn des aktuellen Werkzeugs
@@ -12932,6 +12957,64 @@ window.s2Ed=function(a){const ta=$('s2-eta');if(!ta)return;
   if(a==='tpl')ta.value=TPL;else if(a==='clr')ta.value='';else if(a==='ro'||a==='ru'){try{ta.value=getCode(a==='ro'?'oben':'unten')||'';}catch(_){}}
   else if(a==='cp'){const t=ta.value;try{navigator.clipboard.writeText(t).then(()=>toast('Kopiert')).catch(()=>{ta.select();document.execCommand('copy');toast('Kopiert');});}catch(_){}return;}
   edParse(false);};
+
+
+/* ── Bohren · Fräsen · radial / axial (angetriebene Werkzeuge) ── */
+function feats(c){if(c._ft)return c._ft;const F=[];
+  c.tools.forEach(tl=>{if(!tl.main)return;const drv=tl.kind==='fraes';const off=tl.segs.some(s=>s.g&&s.cyc&&Math.abs(s.x0)>0.5);if(!drv&&!off)return;
+    const u=S(tl.desc).toUpperCase();const D=tl.D||(/FR/.test(u)?10:6);if(/KUGEL|ENTGR|ANFAS|FASEN/.test(u))return;const isF=/FR[AÄ]ES|FRÄS|KUGELFR|SCHAFTFR/.test(u);
+    tl.segs.forEach(s=>{if(!s.g)return;const dx=Math.abs(s.x1-s.x0)/2,dz=Math.abs(s.z1-s.z0),dy=Math.abs(s.y1-s.y0);
+      const side=(Math.abs(((s.C%360)+360)%360-180)<60)?-1:1;
+      if(dy>0.5&&dx<0.05)F.push({typ:'flach',tl,s,z:s.z0,r:Math.abs(s.x0)/2,D,side,C:s.C});
+      else if(dx>=dz&&dx>0.3)F.push({typ:isF&&dx<D?'tasche':'rbohr',tl,s,z:s.z0,ra:s.x0/2,rb:s.x1/2,D,side,C:s.C,y:s.y0});
+      else if(dz>dx&&dz>0.3&&Math.abs(s.x0)>0.5)F.push({typ:'abohr',tl,s,r:Math.abs(s.x0)/2,za:s.z0,zb:s.z1,D,side,C:s.C});});});
+  c._ft=F;return F;}
+function drawFeat(ctx,c,l,X,Y,sc,Ro,M){const F=feats(c);if(!F.length)return;ctx.save();
+  const P='#7C3AED';const roAt=z=>{const k=Math.floor((z-M.zmin)/M.res);return (k>=0&&k<M.n)?Ro[k]:M.R0;};
+  F.forEach(f=>{if(f.s.t0>l)return;const part=f.s.t1>l?Math.max(0,(l-f.s.t0)/(f.s.t1-f.s.t0)):1;
+    if(f.typ==='rbohr'||f.typ==='tasche'){let ra=f.ra*f.side,rb=(f.ra+(f.rb-f.ra)*part)*f.side;const R=Math.max(roAt(f.z),Math.abs(ra));
+      const top=Math.min(R,Math.max(ra,rb)),bot=Math.max(-R,Math.min(ra,rb));if(top-bot<0.01)return;
+      const x0=X(f.z-f.D/2),x1=X(f.z+f.D/2);const xa=Math.min(x0,x1),wd=Math.abs(x1-x0);
+      ctx.fillStyle=ST.v3?'rgba(30,20,60,.55)':'rgba(255,255,255,.9)';ctx.fillRect(xa,Y(top),wd,(top-bot)*sc);
+      ctx.fillStyle='rgba(124,58,237,.22)';ctx.fillRect(xa,Y(top),wd,(top-bot)*sc);
+      ctx.strokeStyle=P;ctx.setLineDash([3,2]);ctx.lineWidth=1.2;ctx.strokeRect(xa,Y(top),wd,(top-bot)*sc);ctx.setLineDash([]);}
+    else if(f.typ==='flach'){const R=roAt(f.z);if(f.r>=R)return;const x0=X(f.z-f.D/2),x1=X(f.z+f.D/2);const xa=Math.min(x0,x1),wd=Math.abs(x1-x0);
+      const yA=Y(R*f.side),yB=Y(f.r*f.side);const y0=Math.min(yA,yB),hh=Math.abs(yB-yA);
+      ctx.fillStyle=ST.v3?'#F2F3F5':'#FFFFFF';ctx.fillRect(xa,y0,wd,hh);ctx.fillStyle='rgba(124,58,237,.12)';ctx.fillRect(xa,y0,wd,hh);
+      ctx.strokeStyle=P;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(xa,yB);ctx.lineTo(xa+wd,yB);ctx.stroke();
+      if(ST.v3){const g=ctx.createLinearGradient(0,Y(f.r),0,Y(0));g.addColorStop(0,'#D9DDE3');g.addColorStop(1,'#AEB4BD');ctx.fillStyle=g;if(f.side>0)ctx.fillRect(xa,yB,wd,Y(0)-yB);}}
+    else if(f.typ==='abohr'){const za=f.za,zb=f.za+(f.zb-f.za)*part;const r=f.r*f.side;const x0=X(Math.min(za,zb)),x1=X(Math.max(za,zb));
+      const ya=Y(r+f.D/2),yb=Y(r-f.D/2);const y0=Math.min(ya,yb),hh=Math.abs(yb-ya);
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(Math.min(x0,x1),y0,Math.abs(x1-x0),hh);ctx.fillStyle='rgba(124,58,237,.22)';ctx.fillRect(Math.min(x0,x1),y0,Math.abs(x1-x0),hh);
+      ctx.strokeStyle=P;ctx.setLineDash([3,2]);ctx.lineWidth=1.2;ctx.strokeRect(Math.min(x0,x1),y0,Math.abs(x1-x0),hh);ctx.setLineDash([]);}
+  });
+  // C-Beschriftung
+  const seen=new Set();ctx.font='700 8.5px ui-monospace,monospace';ctx.textAlign='center';
+  F.forEach(f=>{if(f.s.t1>l)return;const key=f.typ+'|'+(f.z||f.za||0).toFixed(1)+'|'+f.side;if(seen.has(key))return;seen.add(key);
+    const z=f.typ==='abohr'?(f.za+f.zb)/2:f.z;const r=(f.typ==='abohr'?f.r+f.D/2:(f.typ==='flach'?roAt(f.z):Math.max(Math.abs(f.ra||0),roAt(f.z))))*f.side;
+    const t=(f.typ==='flach'?'FLÄCHE ':f.typ==='abohr'?'AX Ø'+f.D+' ':'Ø'+f.D+' ')+'C'+(Math.round(((f.C%360)+360)%360));
+    const tw=ctx.measureText(t).width+8;const yy=Y(r)+(f.side>0?-6:14);ctx.fillStyle='rgba(124,58,237,.92)';ctx.fillRect(X(z)-tw/2,yy-9,tw,12);ctx.fillStyle='#fff';ctx.fillText(t,X(z),yy);});
+  ctx.restore();}
+function featList(c){const F=feats(c);if(!F.length)return '';const by=new Map();
+  F.forEach(f=>{const k=f.tl.label;if(!by.has(k))by.set(k,{tl:f.tl,n:0,fl:0,ab:0,C:new Set(),z:new Set()});const o=by.get(k);
+    if(f.typ==='flach')o.fl++;else if(f.typ==='abohr')o.ab++;else o.n++;o.C.add(Math.round(((f.C%360)+360)%360));o.z.add((f.z!=null?f.z:f.za).toFixed(1));});
+  let h='<div class="s2-chh">BOHREN · FRÄSEN · ANGETRIEBEN</div>';
+  by.forEach(o=>{const parts=[];if(o.n)parts.push(o.n+'× radial');if(o.ab)parts.push(o.ab+'× axial');if(o.fl)parts.push(o.fl+'× Fläche');
+    h+='<div class="s2-ci"><span class="d" style="background:#F1EBFE;color:#7C3AED">◎</span><div><b>'+H(o.tl.label)+' · '+H(cap(o.tl.desc||''))+'</b><small>'+parts.join(' · ')+' · Z'+[...o.z].slice(0,3).join(' / ').replace(/-/g,'−')+' · C'+[...o.C].join(' / ')+'</small></div></div>';});
+  return h;}
+
+
+/* ── Rohteil: Stange / Rohr ── */
+function rohUI(){const b=$('s2-roh');if(!b)return;const r=rohT();const art=r.art==='rohr'?'rohr':'stange';
+  const auto=(()=>{const c=(chs()[0]);return c&&c.M?(c.M.R0*2):'';})();
+  b.innerHTML='<b>ROHTEIL</b><div class="s2-rs"><button class="'+(art==='stange'?'on':'')+'" onclick="s2Roh(\'art\',\'stange\')">Stange</button><button class="'+(art==='rohr'?'on':'')+'" onclick="s2Roh(\'art\',\'rohr\')">Rohr</button></div>'
+   +'<label>Ø<input id="s2-rd" inputmode="decimal" value="'+H(r.dia>0?r.dia:'')+'" placeholder="'+H(auto?(+auto).toFixed(0):'auto')+'" onchange="s2Roh(\'dia\',this.value)"></label>'
+   +(art==='rohr'?'<label>Ø innen<input id="s2-ri" inputmode="decimal" value="'+H(r.di>0?r.di:'')+'" placeholder="z.B. 20" onchange="s2Roh(\'di\',this.value)"></label>':'');}
+window.s2Roh=function(k,v){let p=null;try{p=P();}catch(e){}if(!p){try{toast('Kein Projekt offen');}catch(_){}return;}
+  p.rohteil=Object.assign({dia:0,len:0},p.rohteil||{});
+  if(k==='art')p.rohteil.art=v;else{const n=parseFloat(S(v).replace(',','.'));p.rohteil[k]=isFinite(n)&&n>0?n:0;}
+  try{persist();}catch(e){}
+  const keep=ST.t;if(ST.mode==='test'){edParse(true);}else{load();render();ST.t=Math.min(keep,tot());draw();}};
 
 /* ── Zoom / Messen ── */
 ST.vw={};ST.mark=null;
