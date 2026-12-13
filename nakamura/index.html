@@ -10456,7 +10456,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261213-1100';
+const APP_VER='20261213-1145';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
@@ -12269,6 +12269,7 @@ const S=s=>String(s==null?'':s);
 const H=s=>S(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const F3=x=>{if(x==null||!isFinite(x))return '—';let s=(Math.round(x*1000)/1000).toFixed(3);return s.replace(/-/,'−');};
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const PLAY='<svg viewBox="0 0 24 24" width="16" height="16"><polygon points="7 4 20 12 7 20" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24" width="16" height="16"><rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/></svg>';
 const PAL=['#2F6FED','#FF4D00','#1E7A46','#7C3AED','#DB2777','#0891B2','#CA8A04','#4B5563'];
 const RAPID=15000/60, TCHG=2.0;
 
@@ -12276,11 +12277,12 @@ const RAPID=15000/60, TCHG=2.0;
 function kindOf(desc,segs){
   const d=S(desc).toUpperCase();
   if(/ANSCHLAG/.test(d))return 'anschlag';
-  if(/FR[AÄ]ES|FRÄS/.test(d))return 'fraes';
-  if(/SPIBO|BOHRER|ZENTRIER|GEWIBO|GEWINDEBOHR/.test(d))return 'bohrer';
+  if(/ANGETR|RADIAL|C-ACHSE/.test(d))return 'fraes';
+  if(/FR[AÄ]ES|FRÄS|KUGELFR|FR\.\s*D|SCHAFTFR|SENKER/.test(d))return 'fraes';
+  if(/SPIBO|BOHRER|ZENTR|ECO-?CUT|GEWIBO|GEWINDEBOHR|WP-?BO\b|VHM-?BO\b|\bBO\s?D?\d/.test(d))return 'bohrer';
   if(/STECH/.test(d)&&/BOHR/.test(d))return 'stechi';
   if(/STECH/.test(d))return 'stech';
-  if(/BOHRST|BOHRSTANGE|INNEN|AUSDREH/.test(d))return 'innen';
+  if(/BOHRST|BOHRT\.|BOHRSTANGE|BOHRSTAHL|INNEN|AUSDREH|KOPIERBOHR/.test(d))return 'innen';
   const f=segs.filter(s=>s.g&&s.g!==0);
   if(f.length&&f.every(s=>Math.abs(s.x0)<0.6&&Math.abs(s.x1)<0.6))return 'bohrer';
   return 'aussen';
@@ -12288,7 +12290,7 @@ function kindOf(desc,segs){
 function isoForm(desc){const m=S(desc).toUpperCase().match(/\b([CDVTWSRK])[NABCPDEFG][MGTNRAWX][A-Z]?\s?\d{2}/);return m?m[1]:'C';}
 function widthOf(desc){const d=S(desc).toUpperCase().replace(',','.');let m=d.match(/(\d+(?:\.\d+)?)\s*MM\b(?!\s*BREIT)/);let m2=d.match(/(\d+(?:\.\d+)?)\s*MM\s*BREIT/);if(m2)return +m2[1];
   m=d.match(/\/(\d+(?:\.\d+)?)\//);if(m&&+m[1]<8)return +m[1];m=d.match(/(\d+(?:\.\d+)?)\s*MM/);if(m&&+m[1]<8)return +m[1];return 3;}
-function diaOf(desc){const m=S(desc).toUpperCase().replace(',','.').match(/\bD\s?(\d+(?:\.\d+)?)/);return m?+m[1]:0;}
+function diaOf(desc){const u=S(desc).toUpperCase().replace(',','.');let m=u.match(/\bD\s?(\d+(?:\.\d+)?)/);if(m)return +m[1];m=u.match(/(?:WP-?BO|VHM-?BO|BOHRER|SPIBO|ECO-?CUT)\s+D?(\d+(?:\.\d+)?)/);return m?+m[1]:0;}
 function parse(kanal){
   let code='';try{code=getCode(kanal)||'';}catch(e){}
   const lines=code.split(/\r?\n/);
@@ -12322,7 +12324,7 @@ function parse(kanal){
     if(sm&&!gs){if(/G96(?!\d)/.test(nc)){S96=+sm[1];}else if(/G97(?!\d)/.test(nc)){S96=null;Sv=+sm[1];}else{if(S96!=null)S96=+sm[1];else Sv=+sm[1];}}
     else{if(/G97(?!\d)/.test(nc)&&S96!=null){S96=null;}}
     const fm=nc.match(/F(\d*\.?\d+)/);if(fm)F=+fm[1];
-    const dw=nc.match(/G0?4(?!\d)\s*[UXP](\d*\.?\d+)/);if(dw){const v=+dw[1];t+=/P/.test(nc.match(/G0?4\s*([UXP])/)[1])?v/1000:v;}
+    const dw=nc.match(/G0?4(?!\d)\s*[UXP](\d*\.?\d+)/);if(dw){const v=+dw[1];t+=/P/.test(nc.match(/G0?4\s*([UXP])/)[1])?v/1000:v;continue;}
     const tm=nc.match(/T(\d{4})/);
     if(tm){cur={wcs,id:'T'+tm[1],line:i,segs:[],desc:((raw.match(/\(([^)]*)\)/)||[])[1]||'').trim(),t0:t};t+=TCHG;cur.t0=t-TCHG;ch.tools.push(cur);x=null;z=null;g=0;pendA=null;continue;}
     if(!cur)continue;
@@ -12350,7 +12352,7 @@ function parse(kanal){
     x=nx;z=nz;
   }
   ch.tools=ch.tools.filter(tl=>tl.segs.length);
-  ch.tools.forEach((tl,i)=>{tl.idx=i;tl.t0=Math.min(tl.t0,tl.segs[0].t0);tl.t1=tl.segs[tl.segs.length-1].t1;tl.kind=kindOf(tl.desc,tl.segs);tl.form=isoForm(tl.desc);tl.w=widthOf(tl.desc);tl.D=diaOf(tl.desc);tl.col=PAL[i%PAL.length];if(!tl.wcs&&/G5[45]/.test(tl.desc))tl.wcs=tl.desc.match(/G5[45]/)[0];tl.main=!tl.wcs||tl.wcs===(kanal==='oben'?'G54':'G55');
+  ch.tools.forEach((tl,i)=>{tl.idx=i;tl.t0=Math.min(tl.t0,tl.segs[0].t0);tl.t1=tl.segs[tl.segs.length-1].t1;tl.kind=kindOf(tl.desc,tl.segs);tl.kwd=/AUSSEN|AUßEN|KOPIERST|SCHRUPP|SCHLICHT|PLAN|GEWINDEST/.test(S(tl.desc).toUpperCase());tl.form=isoForm(tl.desc);tl.w=widthOf(tl.desc);tl.D=diaOf(tl.desc);tl.col=PAL[i%PAL.length];if(!tl.wcs&&/G5[45]/.test(tl.desc))tl.wcs=tl.desc.match(/G5[45]/)[0];tl.main=!tl.wcs||tl.wcs===(kanal==='oben'?'G54':'G55');
     tl.segs.forEach(s=>{s.pts=segPts(s);});});
   const seen={};ch.tools.forEach(tl=>{seen[tl.id]=(seen[tl.id]||0)+1;tl.n=seen[tl.id];});
   ch.tools.forEach(tl=>{if(seen[tl.id]>1)tl.label=tl.id+'·'+tl.n;else tl.label=tl.id;});
@@ -12382,6 +12384,7 @@ function rohDia(ch){let d=0;try{const p=P();if(p&&p.rohteil&&p.rohteil.dia>0)d=+
   return d;}
 function prep(ch){
   const R0=rohDia(ch)/2;let zmin=0,zmax=0;
+  ch.tools.forEach(tl=>{if(tl.kind!=='aussen'||tl.kwd)return;let mx=0,ax=false;tl.segs.forEach(q=>{if(q.g){mx=Math.max(mx,Math.abs(q.x0),Math.abs(q.x1));if(Math.abs(q.z1-q.z0)>1)ax=true;}});if(ax&&mx>0&&mx<0.62*2*R0)tl.kind='innen';});
   ch.segs.forEach(s=>{if(s.g&&s.tool.main&&!/fraes|anschlag/.test(s.tool.kind)){zmin=Math.min(zmin,s.z0,s.z1);zmax=Math.max(zmax,s.z0,s.z1);}});
   if(ch.dir<0){zmax=0;zmin=zmin-1;}else{zmin=0;zmax=zmax+1;}
   const res=0.1,n=Math.max(10,Math.round((zmax-zmin)/res));
@@ -12405,7 +12408,7 @@ function cut(ch,Ro,Ri,col,z,r,tl){
     if(side==='a'){Ro[c]=Math.max(rr,Ri[c]);}else if(side==='i'){if(rr>Ri[c])Ri[c]=Math.min(rr,Ro[c]);}
     else{if(Ro[c]-rr<=rr-Ri[c])Ro[c]=rr;else Ri[c]=rr;}};
   const c=col(z);
-  if(tl.kind==='bohrer'){const rr=Math.max(r,(tl.D||0)/2);if(rr>0.05){const c0=c;if(c0>=0&&c0<M.n&&rr>Ri[c0])Ri[c0]=Math.min(rr,Ro[c0]);}return;}
+  if(tl.kind==='bohrer'){const rr=tl.D?Math.abs(r)+tl.D/2:r;if(rr>0.05){const c0=c;if(c0>=0&&c0<M.n&&rr>Ri[c0])Ri[c0]=Math.min(rr,Ro[c0]);}return;}
   if(tl.kind==='stech'||tl.kind==='stechi'){const w=Math.max(0.5,tl.w||3),k=Math.round(w/M.res);const dir=-ch.dir;
     for(let j=0;j<=k;j++){one(c+dir*j,r,tl.kind==='stechi'?'i':'a');}return;}
   one(c,r,tl.kind==='innen'?'i':tl.kind==='aussen'?'a':'x');
@@ -12438,7 +12441,9 @@ const g2l=(sy,g)=>{for(const w of sy.waits){if(g>=w.g0&&g<=w.g1)return {l:w.l,wa
 
 function initRU(A,B){
   if(!A.M||!B.M)return;
-  let Lc=null;A.segs.forEach(s=>{if(s.tool.main&&(s.tool.kind==='stech')&&s.g&&Math.min(s.x0,s.x1)<2)Lc=Math.min(s.z0,s.z1);});
+  let Lc=null;const pick=list=>{let best=null;list.forEach(s=>{if(!s.g)return;const mx=Math.min(Math.abs(s.x0),Math.abs(s.x1));if(Math.abs(s.x1-s.x0)>4&&(!best||mx<best.mx))best={mx,z:Math.abs(s.x0)<Math.abs(s.x1)?s.z0:s.z1};});return best?best.z:null;};
+  Lc=pick(A.segs.filter(s=>s.tool.main&&s.tool.kind==='stech'));
+  if(Lc==null)Lc=pick(B.segs.filter(s=>!s.tool.main&&s.tool.wcs==='G54'&&s.tool.kind==='stech'));
   if(Lc==null){let m=0;A.segs.forEach(s=>{if(s.g&&s.tool.kind==='aussen')m=Math.min(m,s.z1);});Lc=m;}
   const fin=state(A,A.total+1);const MA=A.M,MB=B.M;
   const Ro=new Float32Array(MB.n),Ri=new Float32Array(MB.n);
@@ -12480,7 +12485,7 @@ function build(){
     +'<div id="s2-lanes" class="s2-lanes"></div>'
     +'<div id="s2-cvs" class="s2-cvs"></div>'
     +'<div id="s2-live" class="s2-live"></div><div id="s2-line" class="s2-line"></div>'
-    +'<div class="s2-ctl"><button onclick="s2Step(-1)">‹</button><button class="k" id="s2-play" onclick="s2Play()">▶</button><button onclick="s2Step(1)">›</button>'
+    +'<div class="s2-ctl"><button onclick="s2Step(-1)">‹</button><button class="k" id="s2-play" onclick="s2Play()">'+PLAY+'</button><button onclick="s2Step(1)">›</button>'
     +'<div class="s2-tl" id="s2-tl"></div><button class="sp" id="s2-sp" onclick="s2Speed()">1×</button></div>'
     +'<div id="s2-tools" class="s2-tools"></div><div id="s2-chk" class="s2-chk"></div>'
     +'<div class="s2-foot"><button onclick="close_(\'m-sim\')">Schließen</button></div>';
@@ -12601,7 +12606,7 @@ function drawCh(cv,c,l,seg,f){
   const X=z=>ox+(z-zA)*sc,Y=(r,s)=>cy-(s||1)*r*sc;cv._X=X;cv._Y=Y;cv._sc=sc;cv._dir=c.dir;
   // Raster
   ctx.font='500 9px ui-monospace,monospace';ctx.fillStyle='#9AA0A8';ctx.textAlign='center';
-  const span=zB-zA,gs=span>160?20:span>70?10:5;
+  const span=zB-zA;let gs=1;for(const c of [1,2,5,10,20,25,50,100]){gs=c;if(c*sc>=30)break;}
   for(let z=Math.ceil(zA/gs)*gs;z<=zB;z+=gs){ctx.strokeStyle='#EEF0F3';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(z),padT-6);ctx.lineTo(X(z),h-padB+2);ctx.stroke();ctx.fillText(String(z),X(z),h-5);}
   // Rohteil
   const x0=X(M.zmin),x1=X(M.zmax);
@@ -12625,7 +12630,7 @@ function drawCh(cv,c,l,seg,f){
   ctx.strokeStyle='#9AA0A8';ctx.setLineDash([7,4,1,4]);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='#6B6F76';ctx.font='700 8px ui-monospace,monospace';ctx.textAlign=c.dir<0?'right':'left';ctx.fillText('Ø'+(+(R0*2).toFixed(1))+' ROH',c.dir<0?X(M.zmax)+0:X(M.zmin),Y(R0)-3);
   if(!seg)return;
-  if(!seg.tool.main){ctx.fillStyle='rgba(17,18,20,.75)';ctx.font='700 10px ui-monospace,monospace';ctx.textAlign='center';ctx.fillText(seg.tool.label+' arbeitet an Spindel '+(seg.tool.wcs==='G54'?'links (G54)':'rechts (G55)'),w/2,padT+4);return;}
+  if(!seg.tool.main){ctx.fillStyle='rgba(17,18,20,.75)';ctx.font='700 10px ui-monospace,monospace';ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(0,h-padB-18,w,16);ctx.fillStyle='#7C3AED';ctx.fillText(seg.tool.label+' arbeitet an Spindel '+(seg.tool.wcs==='G54'?'links (G54)':'rechts (G55)'),w/2,h-padB-6);return;}
   // Bahn des aktuellen Werkzeugs
   const tl=seg.tool;const ci=c.segs.indexOf(seg);
   const pl=(g,from,to)=>{ctx.beginPath();g.pts.forEach((p,k)=>{if(k===0)ctx.moveTo(X(p[0]),Y(p[1]));else ctx.lineTo(X(p[0]),Y(p[1]));});ctx.stroke();};
@@ -12653,7 +12658,7 @@ function insert(ctx,tl,px,py,sc,dir){
   ctx.fillStyle='rgba(17,18,20,.88)';ctx.strokeStyle='#FF4D00';ctx.lineWidth=1.2;
   ctx.beginPath();
   if(tl.kind==='stech'||tl.kind==='stechi'){const w=Math.max(4,(tl.w||3)*sc);const hh=Math.max(18,9*u);const up=tl.kind==='stechi'?1:-1;ctx.rect(0,up<0?-hh:0,w,hh);}
-  else if(tl.kind==='bohrer'){const d=Math.max(5,(tl.D||6)*sc);ctx.moveTo(0,0);ctx.lineTo(d*0.35,-d/2);ctx.lineTo(d*4,-d/2);ctx.lineTo(d*4,d/2);ctx.lineTo(d*0.35,d/2);ctx.closePath();}
+  else if(tl.kind==='bohrer'){const d=Math.max(5,(tl.D||6)*sc);const L=Math.max(d*1.6,26);ctx.moveTo(0,0);ctx.lineTo(Math.min(d*0.3,8),-d/2);ctx.lineTo(L,-d/2);ctx.lineTo(L,d/2);ctx.lineTo(Math.min(d*0.3,8),d/2);ctx.closePath();}
   else if(tl.kind==='fraes'){ctx.arc(0,0,Math.max(6,3*u),0,7);}
   else if(tl.kind==='anschlag'){const q=Math.max(10,5*u);ctx.rect(-q*0.2,-q/2,q*1.6,q);}
   else{const ang={C:80,W:80,S:90,T:60,D:55,V:35,K:55,R:0}[tl.form]||80;const L=Math.max(16,7*u);const a=ang*Math.PI/180;
@@ -12667,9 +12672,9 @@ function insert(ctx,tl,px,py,sc,dir){
 
 /* ── Steuerung ── */
 window.s2Seek=function(t){ST.t=Math.max(0,Math.min(tot(),t));draw();};
-window.s2Stop=function(){if(ST.play){cancelAnimationFrame(ST.play);ST.play=null;}const b=$('s2-play');if(b)b.textContent='▶';};
+window.s2Stop=function(){if(ST.play){cancelAnimationFrame(ST.play);ST.play=null;}const b=$('s2-play');if(b)b.innerHTML=PLAY;};
 window.s2Play=function(){if(ST.play){s2Stop();return;}const T=tot();if(!T)return;if(ST.t>=T-0.01)ST.t=0;
-  const b=$('s2-play');if(b)b.textContent='❚❚';let last=performance.now();
+  const b=$('s2-play');if(b)b.innerHTML=PAUSE;let last=performance.now();
   const rate=T/28;
   const loop=now=>{const dt=(now-last)/1000;last=now;ST.t+=dt*rate*ST.speed;if(ST.t>=T){ST.t=T;draw();s2Stop();return;}draw();ST.play=requestAnimationFrame(loop);};
   ST.play=requestAnimationFrame(loop);};
