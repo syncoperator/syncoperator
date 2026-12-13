@@ -10457,7 +10457,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261213-1545';
+const APP_VER='20261213-1615';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
@@ -11778,6 +11778,12 @@ body.dark #calc-body.rc10 .rc-dir.on{background:#EDEFF3;color:#111214}
 #s2 .s2-roh label{display:flex;align-items:center;gap:5px;font:700 11px var(--mono);color:var(--ink2,#444)}
 #s2 .s2-roh input{width:64px;padding:7px 8px;border:1px solid var(--line2);border-radius:9px;font:600 13px var(--mono);text-align:center;background:var(--bg);color:var(--ink)}
 #s2.s2-wide>.s2-roh,#s2.s2-wide>.s2-ed{grid-column:1}
+#s2 .s2-eye{margin-left:auto;width:30px;height:26px;border-radius:8px;background:var(--bg);display:grid;place-items:center;flex:none;cursor:pointer}
+#s2 .s2-eye svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#s2 .s2-tc b u+.s2-eye{margin-left:6px}
+#s2 .s2-tc.off{opacity:.5;background:repeating-linear-gradient(45deg,var(--card) 0 6px,var(--bg) 6px 12px)}
+#s2 .s2-tc.off .s2-eye{background:#111214}#s2 .s2-tc.off .s2-eye svg{stroke:#fff}
+#s2 .s2-allon{flex:none;align-self:center;padding:10px 12px;border-radius:12px;border:0;background:#FF4D00;color:#fff;font:700 12px var(--sans);cursor:pointer}
 /* RECHNER-SEITE */
 #m-calc.rp-on .sheet-title,#m-calc.rp-on .sheet>.sheet-bar{display:none}
 body:not(.rc-wide) #m-calc.rp-on.active{align-items:stretch;justify-content:stretch;background:var(--bg)}
@@ -12582,7 +12588,7 @@ function state(ch,t){
   let C=ch._st;
   if(!C||t<C.t){C=ch._st={t:-1,i:0,Ro:M.init?Float32Array.from(M.init.Ro):new Float32Array(M.n).fill(M.R0),Ri:M.init?Float32Array.from(M.init.Ri):new Float32Array(M.n).fill(M.Ri0||0)};}
   const S2s=M.samples;let i=C.i;
-  while(i<S2s.length&&S2s[i][0]<=t){const q=S2s[i];cut(ch,C.Ro,C.Ri,col,q[1],q[2],ch.segs[q[3]].tool);i++;}
+  while(i<S2s.length&&S2s[i][0]<=t){const q=S2s[i];const tl=ch.segs[q[3]].tool;if(!tl.off)cut(ch,C.Ro,C.Ri,col,q[1],q[2],tl);i++;}
   C.i=i;C.t=t;return {Ro:C.Ro,Ri:C.Ri};
 }
 function cut(ch,Ro,Ri,col,z,r,tl){
@@ -12642,8 +12648,8 @@ function checks(ch){
   let v501=NaN;try{ebLoad();v501=parseFloat(S(eb.nul.v501).replace(',','.'));}catch(e){}
   let si=0;const smp=M.samples;let nG0=0,nZ=0;
   ch.segs.forEach((s,k)=>{
-    while(si<smp.length&&smp[si][3]<k){const [tt,z,r,ix]=smp[si];cut(ch,Ro,Ri,col,z,r,ch.segs[ix].tool);si++;}
-    if(s.g===0&&nG0<4&&s.tool.main&&!/fraes|anschlag/.test(s.tool.kind)&&!(s.tool.kind==='bohrer'&&s.tool.segs.some(q=>q.g&&Math.abs(q.x1-q.x0)>0.5))){const L=Math.hypot(s.z1-s.z0,(s.x1-s.x0)/2),m=Math.max(1,Math.ceil(L/0.2));
+    while(si<smp.length&&smp[si][3]<k){const [tt,z,r,ix]=smp[si];const tq=ch.segs[ix].tool;if(!tq.off)cut(ch,Ro,Ri,col,z,r,tq);si++;}
+    if(s.g===0&&nG0<4&&!s.tool.off&&s.tool.main&&!/fraes|anschlag/.test(s.tool.kind)&&!(s.tool.kind==='bohrer'&&s.tool.segs.some(q=>q.g&&Math.abs(q.x1-q.x0)>0.5))){const L=Math.hypot(s.z1-s.z0,(s.x1-s.x0)/2),m=Math.max(1,Math.ceil(L/0.2));
       for(let j=1;j<m;j++){const f=j/m,z=s.z0+(s.z1-s.z0)*f,r=Math.abs((s.x0+(s.x1-s.x0)*f)/2),c=col(z);
         if(c>=0&&c<M.n&&r<Ro[c]-0.3&&r>Ri[c]+0.3){out.push({typ:'r',t:'G0 durch Material',d:s.tool.label+' · Satz '+(s.line+1)+' · Z'+F3(z).replace('−','-')+' Ø'+F3(r*2),seg:k});nG0++;break;}}}
     if(ch.dir<0&&isFinite(v501)&&nZ<3){const zz=Math.min(s.z0,s.z1);if(zz<-v501-0.01&&s.tool.main&&!/bohrer|anschlag/.test(s.tool.kind)){out.push({typ:'r',t:'Z hinter den Backen',d:s.tool.label+' · Satz '+(s.line+1)+' · Z'+F3(zz).replace('−','-')+' < −'+v501+' (#501)',seg:k});nZ++;}}
@@ -12689,6 +12695,7 @@ function load(){
   [A,B].forEach(c=>{if(c.segs.length)prep(c);});
   ST.all={oben:A,unten:B};
   if(A.segs.length&&B.segs.length){ST.sync=sync(A,B);try{initRU(A,B);}catch(e){}}
+  if(ST.offKeys&&ST.offKeys.size)applyOff();
 }
 function chs(){if(ST.mode==='test')return [ST.all.test].filter(c=>c&&c.segs.length);return ST.both?[ST.all.oben,ST.all.unten].filter(c=>c.segs.length):[ST.all[ST.kanal]].filter(c=>c.segs.length);}
 window.s2Mode=function(m){if(m==='test'&&ST.mode!=='test'){ST.kPrev=ST.both?'both':ST.kanal;ST.both=false;ST.kanal='test';edInit();}
@@ -12735,8 +12742,9 @@ function render(){
     tlb.innerHTML=c.tools.map(tl=>'<span style="left:'+(tl.t0/T*100)+'%;width:'+Math.max(0.5,(tl.t1-tl.t0)/T*100)+'%;background:'+tl.col+'"></span>').join('')+'<i class="s2-tph" id="s2-tph"></i>';}
   // Werkzeugkarten
   const tw=$('s2-tools');
-  tw.innerHTML=list.map(c=>(ST.both?'<div class="s2-tk">'+(c.kanal==='oben'?'RO':'RU')+'</div>':'')+c.tools.map(tl=>{const g0=ST.both?l2g(c.kanal==='oben'?ST.sync.A:ST.sync.B,tl.t0):tl.t0;
-    return '<button class="s2-tc" data-k="'+c.kanal+'" data-i="'+tl.idx+'" onclick="s2Seek('+g0+')"><b><i style="background:'+tl.col+'"></i>'+H(tl.label)+(tl.main?'':'<u>'+H(tl.wcs||'')+'</u>')+'</b><small>'+H(tl.desc?cap(tl.desc):'—')+'</small><em>'+tl.segs.length+' Wege · ≈'+mmss(tl.t1-tl.t0)+'</em></button>';}).join('')).join('');
+  const anyOff=list.some(c=>c.tools.some(t=>t.off));
+  tw.innerHTML=(anyOff?'<button class="s2-allon" onclick="s2AllOn()">Alle einblenden</button>':'')+list.map(c=>(ST.both?'<div class="s2-tk">'+(c.kanal==='oben'?'RO':'RU')+'</div>':'')+c.tools.map(tl=>{const g0=ST.both?l2g(c.kanal==='oben'?ST.sync.A:ST.sync.B,tl.t0):tl.t0;
+    return '<button class="s2-tc'+(tl.off?' off':'')+'" data-k="'+c.kanal+'" data-i="'+tl.idx+'" onclick="s2Seek('+g0+')"><b><i style="background:'+tl.col+'"></i>'+H(tl.label)+(tl.main?'':'<u>'+H(tl.wcs||'')+'</u>')+'<span class="s2-eye" title="Ein-/Ausblenden" onclick="s2Tgl(event,\''+c.kanal+'\','+tl.idx+')">'+(tl.off?EYE0:EYE1)+'</span></b><small>'+H(tl.desc?cap(tl.desc):'—')+'</small><em>'+tl.segs.length+' Wege · ≈'+mmss(tl.t1-tl.t0)+'</em></button>';}).join('')).join('');
   // Prüfung
   let W=[];list.forEach(c=>{checks(c).forEach(w=>W.push(Object.assign(w,{kanal:c.kanal,d:(ST.both?(c.kanal==='oben'?'RO · ':'RU · '):'')+w.d})));});
   if(ST.both&&ST.sync)W=ST.sync.warns.concat(W);
@@ -12830,6 +12838,7 @@ function drawCh(cv,c,l,seg,f){
   ctx.strokeStyle='#9AA0A8';ctx.setLineDash([7,4,1,4]);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(w,cy);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle='#6B6F76';ctx.font='700 8px ui-monospace,monospace';ctx.textAlign=c.dir<0?'right':'left';ctx.fillText('Ø'+(+(R0*2).toFixed(1))+(M.Ri0>0.05?'/Ø'+(+(M.Ri0*2).toFixed(1))+' ROHR':' ROH'),c.dir<0?X(M.zmax)+0:X(M.zmin),Y(R0)-3);
   if(!seg){drawMark(ctx,cv,c,w,h);return;}
+  if(seg.tool.off){drawMark(ctx,cv,c,w,h);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(0,h-padB-18,w,16);ctx.fillStyle='#6B6F76';ctx.font='700 10px ui-monospace,monospace';ctx.textAlign='center';ctx.fillText(seg.tool.label+' ausgeblendet',w/2,h-padB-6);return;}
   if(!seg.tool.main){drawMark(ctx,cv,c,w,h);ctx.fillStyle='rgba(17,18,20,.75)';ctx.font='700 10px ui-monospace,monospace';ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(0,h-padB-18,w,16);ctx.fillStyle='#7C3AED';ctx.fillText(seg.tool.label+' arbeitet an Spindel '+(seg.tool.wcs==='G54'?'links (G54)':'rechts (G55)'),w/2,h-padB-6);return;}
   // Bahn des aktuellen Werkzeugs
   const tl=seg.tool;const ci=c.segs.indexOf(seg);
@@ -12962,7 +12971,7 @@ window.s2Ed=function(a){const ta=$('s2-eta');if(!ta)return;
 
 /* ── Bohren · Fräsen · radial / axial (angetriebene Werkzeuge) ── */
 function feats(c){if(c._ft)return c._ft;const F=[];
-  c.tools.forEach(tl=>{if(!tl.main)return;const drv=tl.kind==='fraes';const off=tl.segs.some(s=>s.g&&s.cyc&&Math.abs(s.x0)>0.5);if(!drv&&!off)return;
+  c.tools.forEach(tl=>{if(!tl.main||tl.off)return;const drv=tl.kind==='fraes';const off=tl.segs.some(s=>s.g&&s.cyc&&Math.abs(s.x0)>0.5);if(!drv&&!off)return;
     const u=S(tl.desc).toUpperCase();const D=tl.D||(/FR/.test(u)?10:6);if(/KUGEL|ENTGR|ANFAS|FASEN/.test(u))return;const isF=/FR[AÄ]ES|FRÄS|KUGELFR|SCHAFTFR/.test(u);
     tl.segs.forEach(s=>{if(!s.g)return;const dx=Math.abs(s.x1-s.x0)/2,dz=Math.abs(s.z1-s.z0),dy=Math.abs(s.y1-s.y0);
       const side=(Math.abs(((s.C%360)+360)%360-180)<60)?-1:1;
@@ -13016,6 +13025,19 @@ window.s2Roh=function(k,v){let p=null;try{p=P();}catch(e){}if(!p){try{toast('Kei
   if(k==='art')p.rohteil.art=v;else{const n=parseFloat(S(v).replace(',','.'));p.rohteil[k]=isFinite(n)&&n>0?n:0;}
   try{persist();}catch(e){}
   const keep=ST.t;if(ST.mode==='test'){edParse(true);}else{load();render();ST.t=Math.min(keep,tot());draw();}};
+
+
+/* ── Werkzeuge ein-/ausblenden ── */
+const EYE1='<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE0='<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/></svg>';
+ST.offKeys=new Set();
+function offKey(k,tl){return k+'|'+tl.line+'|'+tl.id;}
+function applyOff(){Object.values(ST.all||{}).forEach(c=>{if(!c||!c.tools)return;c.tools.forEach(tl=>{tl.off=ST.offKeys.has(offKey(c.kanal,tl));});c._st=null;c._mesh=null;c._ft=null;});
+  if(ST.all&&ST.all.oben&&ST.all.unten&&ST.all.oben.M&&ST.all.unten.M){ST.all.unten.M.init=null;try{initRU(ST.all.oben,ST.all.unten);}catch(e){}ST.all.unten._st=null;}}
+window.s2Tgl=function(e,k,i){if(e){e.stopPropagation();e.preventDefault();}const c=ST.all[k];if(!c)return;const tl=c.tools[i];if(!tl)return;const key=offKey(k,tl);
+  if(ST.offKeys.has(key))ST.offKeys.delete(key);else ST.offKeys.add(key);applyOff();const keep=ST.t;const sc=($('s2-tools')||{}).scrollLeft;render();ST.t=keep;draw();const tw=$('s2-tools');if(tw&&sc!=null)tw.scrollLeft=sc;
+  const n=[...ST.offKeys].length;try{toast(tl.off?tl.label+' ausgeblendet':tl.label+' eingeblendet');}catch(_){}};
+window.s2AllOn=function(){ST.offKeys.clear();applyOff();const keep=ST.t;render();ST.t=keep;draw();};
 
 /* ── Zoom / Messen ── */
 ST.vw={};ST.mark=null;
@@ -13085,7 +13107,7 @@ window.s2Show=function(i){const w=ST.warns[i];if(!w)return;s2Stop();
 /* ── Einstieg ── */
 const _open=window.openSim;
 window.openSim=function(){
-  build();load();ST.vw={};ST.mark=null;
+  build();ST.offKeys=new Set();load();ST.vw={};ST.mark=null;
   ST.kanal=ST.all.oben.segs.length?'oben':'unten';ST.both=false;ST.t=0;ST.mode='teil';
   open_('m-sim');
   document.querySelectorAll('#s2-seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===ST.kanal));
@@ -13180,7 +13202,7 @@ function drawOrbit(cv,c,l,seg,f){
   out.sort((p,q)=>p[0]-q[0]);
   for(const o of out){ctx.fillStyle=o[5];ctx.strokeStyle=o[5];ctx.lineWidth=0.6;ctx.beginPath();ctx.moveTo(o[1][0],o[1][1]);ctx.lineTo(o[2][0],o[2][1]);ctx.lineTo(o[3][0],o[3][1]);ctx.lineTo(o[4][0],o[4][1]);ctx.closePath();ctx.fill();ctx.stroke();}
   // Werkzeugposition
-  if(seg){const p=posAt(seg,f);const ph=(seg.tool.kind==='fraes'?(seg.C||0):0)*Math.PI/180;const r=p[1];const yy=(seg.y0||0);
+  if(seg&&!seg.tool.off){const p=posAt(seg,f);const ph=(seg.tool.kind==='fraes'?(seg.C||0):0)*Math.PI/180;const r=p[1];const yy=(seg.y0||0);
     const P3=[p[0],r*Math.cos(ph)-yy*Math.sin(ph),r*Math.sin(ph)+yy*Math.cos(ph)];const s=T(P3);
     const P4=[p[0]+(c.dir<0?6:-6),(r+8)*Math.cos(ph),(r+8)*Math.sin(ph)];const s2=T(P4);
     ctx.strokeStyle='#FF4D00';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(s2[0],s2[1]);ctx.lineTo(s[0],s[1]);ctx.stroke();
