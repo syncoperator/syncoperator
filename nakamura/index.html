@@ -10457,7 +10457,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261213-1500';
+const APP_VER='20261213-1545';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
@@ -12713,7 +12713,7 @@ function render(){
     else if(side){box.insertBefore(tw,side);box.insertBefore(ck,side);const cd=$('s2-code');const ctl=box.querySelector('.s2-ctl');box.insertBefore(cd,ctl);side.remove();}}
   const list=chs();
   if(!list.length){cvs.innerHTML='<div class="s2-empty">'+(ST.mode==='test'?'Programm unten eingeben – das Teil entsteht hier live':'Kein Code für '+(ST.kanal==='unten'?'RU':'RO')+' geladen')+'</div>';['s2-lanes','s2-live','s2-line','s2-tools','s2-chk','s2-tl'].forEach(i=>$(i).innerHTML='');return;}
-  cvs.innerHTML=list.map(c=>'<div class="s2-cw">'+(ST.both?'<div class="s2-cl">'+(c.kanal==='oben'?'RO · G54':'RU · G55')+'</div>':'')+'<canvas data-k="'+c.kanal+'"></canvas><div class="s2-zr"><span class="s2-zh">Tippen = Punkt messen · 2× tippen / Finger spreizen = Zoom</span><div class="s2-v3"><button class="'+(ST.v3?'':'on')+'" onclick="s2V3(0)">2D</button><button class="'+(ST.v3?'on':'')+'" onclick="s2V3(1)">3D</button></div><div class="s2-zb" data-k="'+c.kanal+'"><button onclick="s2Zoom(\''+c.kanal+'\',1.6)">+</button><span class="zv">1×</span><button onclick="s2Zoom(\''+c.kanal+'\',0.625)">−</button><button onclick="s2Zoom(\''+c.kanal+'\',0)" title="Ganzes Teil">⤢</button></div></div></div>').join('');
+  cvs.innerHTML=list.map(c=>'<div class="s2-cw">'+(ST.both?'<div class="s2-cl">'+(c.kanal==='oben'?'RO · G54':'RU · G55')+'</div>':'')+'<canvas data-k="'+c.kanal+'"></canvas><div class="s2-zr"><span class="s2-zh">Tippen = Punkt messen · 2× tippen / Finger spreizen = Zoom</span><div class="s2-v3"><button class="'+(ST.v3===0||!ST.v3?'on':'')+'" onclick="s2View3(0)">2D</button><button class="'+(ST.v3===1?'on':'')+'" onclick="s2View3(1)">Schnitt</button><button class="'+(ST.v3===2?'on':'')+'" onclick="s2View3(2)">3D</button></div><div class="s2-zb" data-k="'+c.kanal+'"><button onclick="s2Zoom(\''+c.kanal+'\',1.6)">+</button><span class="zv">1×</span><button onclick="s2Zoom(\''+c.kanal+'\',0.625)">−</button><button onclick="s2Zoom(\''+c.kanal+'\',0)" title="Ganzes Teil">⤢</button></div></div></div>').join('');
   setTimeout(()=>{document.querySelectorAll('#s2-cvs canvas').forEach(bind);list.forEach(c=>updZ(c.kanal));},0);
   cvs.classList.toggle('two',list.length>1);
   // Lanes
@@ -12791,6 +12791,7 @@ function draw(){
   if(liveSeg){document.querySelectorAll('#s2-tools .s2-tc').forEach(b=>b.classList.toggle('on',b.dataset.k===liveC.kanal&&+b.dataset.i===liveSeg.tool.idx));}
 }
 function drawCh(cv,c,l,seg,f){
+  if(ST.v3===2){drawOrbit(cv,c,l,seg,f);return;}
   const ctx=cv.getContext('2d');const w=cv._w,h=cv._h,dpr=cv._dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const M=c.M;const R0=M.R0;
   const zA=M.zmin-(c.dir<0?8:2),zB=M.zmax+(c.dir<0?2:8);
@@ -12809,7 +12810,7 @@ function drawCh(cv,c,l,seg,f){
     for(let r=Math.ceil(rB/(gs/2))*(gs/2);r<=rT;r+=gs/2){const rr=Math.round(r/(gs/2))*(gs/2);ctx.strokeStyle='#F1F2F5';ctx.beginPath();ctx.moveTo(0,Y(rr));ctx.lineTo(w,Y(rr));ctx.stroke();if(rr>=0)LBL.push(['Ø'+(rr*2).toFixed(dec),3,Y(rr)-2,'left']);}ctx.textAlign='center';}
   // Rohteil
   const x0=X(M.zmin),x1=X(M.zmax);
-  if(ST.v3){ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#D7B9A3';ctx.lineWidth=1;ctx.strokeRect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);ctx.restore();}
+  if(ST.v3===1){ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#D7B9A3';ctx.lineWidth=1;ctx.strokeRect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);ctx.restore();}
   else{ctx.fillStyle='#F6E7DC';ctx.fillRect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);
   ctx.save();ctx.beginPath();ctx.rect(Math.min(x0,x1),Y(R0),Math.abs(x1-x0),2*R0*sc);ctx.clip();ctx.strokeStyle='#ECCDB7';ctx.lineWidth=1.4;
   for(let k=-h;k<w+h;k+=6){ctx.beginPath();ctx.moveTo(k,Y(R0));ctx.lineTo(k+2*R0*sc,Y(-R0));ctx.stroke();}ctx.restore();}
@@ -12821,7 +12822,7 @@ function drawCh(cv,c,l,seg,f){
   // Material
   const st=state(c,l);const {Ro,Ri}=st;
   const RUN=runs(Ro,Ri,M.n);const zx=k=>X(M.zmin+k*M.res);
-  if(ST.v3)draw3D(ctx,RUN,zx,Y,sc,M,w,h,cy);
+  if(ST.v3===1)draw3D(ctx,RUN,zx,Y,sc,M,w,h,cy);
   else{ctx.fillStyle='#3A3D43';ctx.beginPath();
     RUN.forEach(([k0,k1,o,i])=>{if(o-i<=0.02)return;const xa=zx(k0),xb=zx(k1+1);const x=Math.min(xa,xb)-0.3,wd=Math.abs(xb-xa)+0.6;ctx.rect(x,Y(o),wd,(o-i)*sc);ctx.rect(x,Y(i,-1),wd,(o-i)*sc);});ctx.fill();}
   drawFeat(ctx,c,l,X,Y,sc,Ro,M);
@@ -12897,7 +12898,7 @@ function draw3D(ctx,RUN,zx,Y,sc,M,w,h,cy){
 
 
 /* ── Code-Liste · Einzelsatz · 3D · Tasten ── */
-ST.single=false;ST.v3=false;
+ST.single=false;ST.v3=0;try{ST.v3=+localStorage.getItem('CT_SIM_V3')||0;}catch(e){}
 function hl(l){try{if(typeof hlLine==='function')return hlLine(l);}catch(e){}return H(l);}
 function codeUpd(c,line){const box=$('s2-code');if(!box)return;
   if(box._k!==c.kanal||line<box._a||line>box._b-8){const a=Math.max(0,line-25),b=Math.min(c.lines.length,line+60);box._k=c.kanal;box._a=a;box._b=b;
@@ -12911,12 +12912,12 @@ function blockEnd(){const list=chs();const c=list[0];let l=ST.t,sv=null;if(ST.bo
   const cs=curSeg(c,l);if(!cs)return tot();let i=cs.i;if(cs.f>=0.999)i=Math.min(c.segs.length-1,i+1);const ln=c.segs[i].line;let j=i;while(j+1<c.segs.length&&c.segs[j+1].line===ln)j++;
   const t=c.segs[j].t1;return ST.both?l2g(sv,t):t;}
 window.s2Einzel=function(){ST.single=!ST.single;const b=$('s2-es');if(b)b.classList.toggle('on',ST.single);try{toast(ST.single?'Einzelsatz an · ▶ = ein Satz':'Einzelsatz aus');}catch(e){}};
-window.s2V3=function(v){ST.v3=!!v;document.querySelectorAll('#s2 .s2-v3 button').forEach((b,i)=>b.classList.toggle('on',i===(ST.v3?1:0)));draw();};
+window.s2V3=function(v){s2View3(v?2:0);};
 document.addEventListener('keydown',e=>{const ov=$('m-sim');if(!ov||!ov.classList.contains('active')||ST.mode==='bahnen')return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
   const k=e.key;const ch=(chs()[0]||{}).kanal;
   if(k===' '){e.preventDefault();s2Play();}else if(k==='ArrowRight'){e.preventDefault();s2Step(1);}else if(k==='ArrowLeft'){e.preventDefault();s2Step(-1);}
   else if(k==='+'||k==='='){s2Zoom(ch,1.6);}else if(k==='-'){s2Zoom(ch,0.625);}else if(k==='0'){s2Zoom(ch,0);}
-  else if(k==='3'){s2V3(!ST.v3);}else if(k==='e'||k==='E'){s2Einzel();}else if(k==='Escape'){close_('m-sim');}});
+  else if(k==='3'){s2View3(((ST.v3||0)+1)%3);}else if(k==='e'||k==='E'){s2Einzel();}else if(k==='Escape'){close_('m-sim');}});
 
 
 /* ── Schreiben · Test ── */
@@ -12975,14 +12976,14 @@ function drawFeat(ctx,c,l,X,Y,sc,Ro,M){const F=feats(c);if(!F.length)return;ctx.
     if(f.typ==='rbohr'||f.typ==='tasche'){let ra=f.ra*f.side,rb=(f.ra+(f.rb-f.ra)*part)*f.side;const R=Math.max(roAt(f.z),Math.abs(ra));
       const top=Math.min(R,Math.max(ra,rb)),bot=Math.max(-R,Math.min(ra,rb));if(top-bot<0.01)return;
       const x0=X(f.z-f.D/2),x1=X(f.z+f.D/2);const xa=Math.min(x0,x1),wd=Math.abs(x1-x0);
-      ctx.fillStyle=ST.v3?'rgba(30,20,60,.55)':'rgba(255,255,255,.9)';ctx.fillRect(xa,Y(top),wd,(top-bot)*sc);
+      ctx.fillStyle=ST.v3===1?'rgba(30,20,60,.55)':'rgba(255,255,255,.9)';ctx.fillRect(xa,Y(top),wd,(top-bot)*sc);
       ctx.fillStyle='rgba(124,58,237,.22)';ctx.fillRect(xa,Y(top),wd,(top-bot)*sc);
       ctx.strokeStyle=P;ctx.setLineDash([3,2]);ctx.lineWidth=1.2;ctx.strokeRect(xa,Y(top),wd,(top-bot)*sc);ctx.setLineDash([]);}
     else if(f.typ==='flach'){const R=roAt(f.z);if(f.r>=R)return;const x0=X(f.z-f.D/2),x1=X(f.z+f.D/2);const xa=Math.min(x0,x1),wd=Math.abs(x1-x0);
       const yA=Y(R*f.side),yB=Y(f.r*f.side);const y0=Math.min(yA,yB),hh=Math.abs(yB-yA);
-      ctx.fillStyle=ST.v3?'#F2F3F5':'#FFFFFF';ctx.fillRect(xa,y0,wd,hh);ctx.fillStyle='rgba(124,58,237,.12)';ctx.fillRect(xa,y0,wd,hh);
+      ctx.fillStyle=ST.v3===1?'#F2F3F5':'#FFFFFF';ctx.fillRect(xa,y0,wd,hh);ctx.fillStyle='rgba(124,58,237,.12)';ctx.fillRect(xa,y0,wd,hh);
       ctx.strokeStyle=P;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(xa,yB);ctx.lineTo(xa+wd,yB);ctx.stroke();
-      if(ST.v3){const g=ctx.createLinearGradient(0,Y(f.r),0,Y(0));g.addColorStop(0,'#D9DDE3');g.addColorStop(1,'#AEB4BD');ctx.fillStyle=g;if(f.side>0)ctx.fillRect(xa,yB,wd,Y(0)-yB);}}
+      if(ST.v3===1){const g=ctx.createLinearGradient(0,Y(f.r),0,Y(0));g.addColorStop(0,'#D9DDE3');g.addColorStop(1,'#AEB4BD');ctx.fillStyle=g;if(f.side>0)ctx.fillRect(xa,yB,wd,Y(0)-yB);}}
     else if(f.typ==='abohr'){const za=f.za,zb=f.za+(f.zb-f.za)*part;const r=f.r*f.side;const x0=X(Math.min(za,zb)),x1=X(Math.max(za,zb));
       const ya=Y(r+f.D/2),yb=Y(r-f.D/2);const y0=Math.min(ya,yb),hh=Math.abs(yb-ya);
       ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(Math.min(x0,x1),y0,Math.abs(x1-x0),hh);ctx.fillStyle='rgba(124,58,237,.22)';ctx.fillRect(Math.min(x0,x1),y0,Math.abs(x1-x0),hh);
@@ -13033,19 +13034,22 @@ function zoomAt(cv,k,px,py,f){const vw=view(k);const a=toMM(cv,px,py);const ns=M
   if(ns===1){vw.s=1;vw.zc=null;vw.rc=0;}else{const sc=cv._sc0*ns;vw.s=ns;vw.zc=a.z-(px-cv._cx)/sc;vw.rc=a.r+(py-cv._cy)/sc;}
   cv.style.touchAction=vw.s>1?'none':'pan-y';updZ(k);draw();}
 function updZ(k){const b=document.querySelector('.s2-zb[data-k="'+k+'"] .zv');if(b)b.textContent=view(k).s>=10?Math.round(view(k).s)+'×':(Math.round(view(k).s*10)/10)+'×';}
-window.s2Zoom=function(k,f){const cv=document.querySelector('#s2-cvs canvas[data-k="'+k+'"]');if(!cv)return;if(f===0){const vw=view(k);vw.s=1;vw.zc=null;vw.rc=0;cv.style.touchAction='pan-y';ST.mark=null;updZ(k);draw();return;}
+window.s2Zoom=function(k,f){const cv=document.querySelector('#s2-cvs canvas[data-k="'+k+'"]');if(!cv)return;if(ST.v3===2){if(f===0){ST.o3.yaw=-0.75;ST.o3.pitch=0.42;ST.o3.zoom=1;}else ST.o3.zoom=Math.max(0.4,Math.min(12,ST.o3.zoom*f));draw();return;}if(f===0){const vw=view(k);vw.s=1;vw.zc=null;vw.rc=0;cv.style.touchAction='pan-y';ST.mark=null;updZ(k);draw();return;}
   const m=ST.mark&&ST.mark.k===k?ST.mark:null;let px=cv._w/2,py=cv._h/2;if(m){px=cv._X(m.z);py=cv._Y(m.x/2);}zoomAt(cv,k,px,py,f);};
 function bind(cv){const k=cv.dataset.k;const pts=new Map();let start=null,moved=false,pinch=null,lastTap=0;
-  cv.style.touchAction=view(k).s>1?'none':'pan-y';
+  cv.style.touchAction=(ST.v3===2||view(k).s>1)?'none':'pan-y';
   const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
-  cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,pos(e));if(pts.size===1){start={p:pos(e),zc:cv._zc,rc:cv._rc};moved=false;}
+  cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,pos(e));if(pts.size===1){start={p:pos(e),zc:cv._zc,rc:cv._rc,yaw:ST.o3.yaw,pitch:ST.o3.pitch};moved=false;}
     if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view(k).s,m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};moved=true;}
     try{cv.setPointerCapture(e.pointerId);}catch(_){}});
   cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,pos(e));
+    if(pinch&&pts.size>=2&&ST.v3===2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);ST.o3.zoom=Math.max(0.4,Math.min(12,(pinch.z3||ST.o3.zoom)*d/pinch.d));if(!pinch.z3)pinch.z3=ST.o3.zoom;ST.o3.drag=1;draw();return;}
     if(pinch&&pts.size>=2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const f=(pinch.s*d/pinch.d)/view(k).s;zoomAt(cv,k,pinch.m[0],pinch.m[1],f);return;}
+    if(ST.v3===2&&start&&pts.size===1){const p=pos(e);const dx=p[0]-start.p[0],dy=p[1]-start.p[1];if(Math.hypot(dx,dy)>3)moved=true;if(moved){ST.o3.drag=1;ST.o3.yaw=start.yaw+dx*0.01;ST.o3.pitch=Math.max(-1.5,Math.min(1.5,start.pitch+dy*0.01));draw();e.preventDefault();}return;}
     if(start&&pts.size===1){const p=pos(e);const dx=p[0]-start.p[0],dy=p[1]-start.p[1];if(Math.hypot(dx,dy)>6)moved=true;
       if(moved&&view(k).s>1){const vw=view(k);vw.zc=start.zc-dx/cv._sc;vw.rc=start.rc+dy/cv._sc;draw();e.preventDefault();}}});
   const up=e=>{const was=pts.has(e.pointerId);pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+    if(ST.v3===2){if(pts.size===0){const wasDrag=ST.o3.drag;ST.o3.drag=0;if(!moved&&start){const now=Date.now();if(now-lastTap<300){ST.o3.yaw=-0.75;ST.o3.pitch=0.42;ST.o3.zoom=1;lastTap=0;}else lastTap=now;}draw();start=null;}return;}
     if(was&&pts.size===0&&!moved&&start){const p=start.p;const now=Date.now();
       if(now-lastTap<300){zoomAt(cv,k,p[0],p[1],3);lastTap=0;}
       else{lastTap=now;const mm=toMM(cv,p[0],p[1]);const c=ST.all[k];let best=null,bd=14;
@@ -13054,7 +13058,7 @@ function bind(cv){const k=cv.dataset.k;const pts=new Map();let start=null,moved=
         if(ST.mark)ST.mark.x=Math.abs(ST.mark.x)*(mm.r<0?-1:1);draw();}}
     if(pts.size===0)start=null;};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);zoomAt(cv,k,p[0],p[1],e.deltaY<0?1.25:0.8);},{passive:false});
+  cv.addEventListener('wheel',e=>{e.preventDefault();if(ST.v3===2){ST.o3.zoom=Math.max(0.4,Math.min(12,ST.o3.zoom*(e.deltaY<0?1.15:0.87)));draw();return;}const p=pos(e);zoomAt(cv,k,p[0],p[1],e.deltaY<0?1.25:0.8);},{passive:false});
 }
 
 /* ── Steuerung ── */
@@ -13104,7 +13108,90 @@ window.simFromCode=function(kanal,tid,line){
 const _cl=window.close_;
 window.close_=function(id){if(id==='m-sim')s2Stop();return _cl.apply(this,arguments);};
 window.addEventListener('resize',()=>{if($('m-sim')&&$('m-sim').classList.contains('active')&&ST.mode!=='bahnen'){sizeCanvas();draw();}});
-window.s2Parse=parse;
+/* ── 3D drehbar ── */
+ST.o3={yaw:-0.75,pitch:0.42,zoom:1};
+function buildMesh(c,l,N){
+  const st=state(c,l);const M=c.M;const R=runs(st.Ro,st.Ri,M.n);
+  const F=feats(c).filter(f=>f.s.t1<=l+1e-9);
+  const holes=F.filter(f=>f.typ==='rbohr'||f.typ==='tasche').map(f=>{const ph=(f.C||0)*Math.PI/180;const a=f.s.x0/2,b=f.s.x1/2;
+    return {z:f.z,r2:(f.D/2)*(f.D/2),u:[Math.cos(ph),Math.sin(ph)],v:[-Math.sin(ph),Math.cos(ph)],y:f.y||0,smin:Math.min(a,b),smax:Math.max(a,b),D:f.D};});
+  const flats=F.filter(f=>f.typ==='flach').map(f=>({z0:f.z-f.D/2,z1:f.z+f.D/2,d:f.r,ph:(f.C||0)*Math.PI/180}));
+  const ax=F.filter(f=>f.typ==='abohr').map(f=>({za:Math.min(f.za,f.zb),zb:Math.max(f.za,f.zb),r:f.r,ph:(f.C||0)*Math.PI/180,D:f.D}));
+  const TH=[];for(let j=0;j<=N;j++)TH.push(j/N*Math.PI*2);
+  const CS=TH.map(t=>[Math.cos(t),Math.sin(t)]);
+  const inHole=(z,yy,zz)=>{for(const h of holes){const dz=z-h.z;if(dz*dz>h.r2)continue;const pv=yy*h.v[0]+zz*h.v[1]-h.y;if(pv*pv+dz*dz>h.r2)continue;const pu=yy*h.u[0]+zz*h.u[1];if(pu>=h.smin-0.3&&pu<=h.smax+0.3)return true;}return false;};
+  const outerR=(z,o,j)=>{let r=o;for(const f of flats){if(z<f.z0||z>f.z1)continue;const cc=Math.cos(TH[j]-f.ph);if(cc>0.01)r=Math.min(r,f.d/cc);}return r;};
+  const Q=[];const P=(z,r,j)=>[z,r*CS[j][0],r*CS[j][1]];
+  const quad=(a,b,c2,d,kind)=>Q.push({v:[a,b,c2,d],k:kind});
+  const dp=(pts,tol)=>{if(pts.length<3)return pts;const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
+    while(st.length){const [a,b]=st.pop();let md=0,mi=-1;const [z0,r0]=pts[a],[z1,r1]=pts[b];const L=Math.hypot(z1-z0,r1-r0)||1e-9;
+      for(let k=a+1;k<b;k++){const d=Math.abs((z1-z0)*(r0-pts[k][1])-(z0-pts[k][0])*(r1-r0))/L;if(d>md){md=d;mi=k;}}
+      if(md>tol&&mi>0){keep[mi]=1;st.push([a,mi],[mi,b]);}}return pts.filter((p,k)=>keep[k]);};
+  const zones=[...flats.map(f=>[f.z0-0.2,f.z1+0.2]),...holes.map(h=>[h.z-h.D/2-0.2,h.z+h.D/2+0.2])];
+  const refine=pts=>{if(!zones.length)return pts;const out=[pts[0]];for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k];
+      if(b[0]-a[0]>0.5&&zones.some(zn=>zn[1]>a[0]&&zn[0]<b[0])){const n=Math.ceil((b[0]-a[0])/0.4);for(let m=1;m<n;m++){const t=m/n;const z=a[0]+(b[0]-a[0])*t;if(zones.some(zn=>z>=zn[0]&&z<=zn[1]))out.push([z,a[1]+(b[1]-a[1])*t]);}}out.push(b);}return out;};
+  // Materialblöcke
+  const blocks=[];let cur=null;R.forEach(([k0,k1,o,i])=>{const zA=M.zmin+k0*M.res,zB=M.zmin+(k1+1)*M.res;if(o-i<=0.02){cur=null;return;}if(!cur){cur={o:[],i:[]};blocks.push(cur);}cur.o.push([zA,o],[zB,o]);cur.i.push([zA,i],[zB,i]);});
+  blocks.forEach(bk=>{
+    const op=refine(dp(bk.o,0.02)),ip=dp(bk.i,0.02);
+    const rings=op.map(p=>TH.map((t,j)=>outerR(p[0],p[1],j)));
+    for(let k=0;k<op.length-1;k++){const za=op[k][0],zb=op[k+1][0];const ra=rings[k],rb=rings[k+1];const zm=(za+zb)/2;
+      for(let j=0;j<N;j++){const tm=(TH[j]+TH[j+1])/2,rm=(ra[j]+rb[j]+ra[j+1]+rb[j+1])/4;const fl=ra[j]<op[k][1]-0.01||rb[j]<op[k+1][1]-0.01;
+        if(!inHole(zm,rm*Math.cos(tm),rm*Math.sin(tm)))quad(P(za,ra[j],j),P(za,ra[j+1],j+1),P(zb,rb[j+1],j+1),P(zb,rb[j],j),fl?'fl':'o');}}
+    for(let k=0;k<ip.length-1;k++){const za=ip[k][0],zb=ip[k+1][0],ia=ip[k][1],ib=ip[k+1][1];if(ia<=0.02&&ib<=0.02)continue;const zm=(za+zb)/2,im=(ia+ib)/2;
+      for(let j=0;j<N;j++){const tm=(TH[j]+TH[j+1])/2;if(!inHole(zm,im*Math.cos(tm),im*Math.sin(tm)))quad(P(zb,ib,j),P(zb,ib,j+1),P(za,ia,j+1),P(za,ia,j),'i');}}
+    const z0=op[0][0],z1=op[op.length-1][0],i0=ip[0][1],i1=ip[ip.length-1][1];
+    for(let j=0;j<N;j++){quad(P(z0,i0,j),P(z0,i0,j+1),P(z0,rings[0][j+1],j+1),P(z0,rings[0][j],j),'f');
+      const rl=rings[rings.length-1];quad(P(z1,rl[j],j),P(z1,rl[j+1],j+1),P(z1,i1,j+1),P(z1,i1,j),'f');}
+  });
+  // Bohrungswände
+  holes.forEach(h=>{const K=14,S2n=12;const ring=[];for(let k=0;k<=K;k++){const a=k/K*Math.PI*2;ring.push([Math.cos(a)*h.D/2,Math.sin(a)*h.D/2]);}
+    for(let m=0;m<S2n;m++){const s0=h.smin+(h.smax-h.smin)*m/S2n,s1=h.smin+(h.smax-h.smin)*(m+1)/S2n;const sm=(s0+s1)/2;
+      const cy=sm*h.u[0]+h.y*h.v[0],cz=sm*h.u[1]+h.y*h.v[1];const rad=Math.hypot(cy,cz);
+      const kk=Math.floor((h.z-M.zmin)/M.res);const o=kk>=0&&kk<M.n?st.Ro[kk]:0,ii=kk>=0&&kk<M.n?st.Ri[kk]:0;if(rad>o+0.2||rad<ii-0.2)continue;
+      const pt=(s,k)=>{const yy=s*h.u[0]+(h.y+ring[k][0])*h.v[0],zz=s*h.u[1]+(h.y+ring[k][0])*h.v[1];return [h.z+ring[k][1],yy,zz];};
+      for(let k=0;k<K;k++)quad(pt(s0,k),pt(s1,k),pt(s1,k+1),pt(s0,k+1),'h');}});
+  // axiale Bohrungen (Stirnseite): als dunkle Röhren
+  ax.forEach(a=>{const K=12;const cy=a.r*Math.cos(a.ph),cz=a.r*Math.sin(a.ph);for(let k=0;k<K;k++){const t0=k/K*Math.PI*2,t1=(k+1)/K*Math.PI*2;const p=(z,t)=>[z,cy+Math.cos(t)*a.D/2,cz+Math.sin(t)*a.D/2];
+    quad(p(a.za,t0),p(a.zb,t0),p(a.zb,t1),p(a.za,t1),'h');}});
+  return Q;
+}
+const COL={o:[176,183,193],fl:[196,180,236],f:[190,196,205],fi:[132,138,148],i:[128,134,144],h:[124,58,237]};
+function drawOrbit(cv,c,l,seg,f){
+  const ctx=cv.getContext('2d');const w=cv._w,h=cv._h,dpr=cv._dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#F7F8FA');g.addColorStop(1,'#E4E7EC');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  const N=ST.o3.drag?40:72;const key=l.toFixed(3)+'|'+N;
+  if(!c._mesh||c._mesh.key!==key){c._mesh={key,Q:buildMesh(c,l,N)};}
+  const Q=c._mesh.Q;const M=c.M;
+  const zc=(M.zmin+M.zmax)/2;const span=Math.max(M.zmax-M.zmin,2*M.R0);const S=Math.min(w,h)/(span*1.25)*ST.o3.zoom;
+  const cyw=Math.cos(ST.o3.yaw),syw=Math.sin(ST.o3.yaw),cp=Math.cos(ST.o3.pitch),sp=Math.sin(ST.o3.pitch);
+  const T=p=>{const x=p[0]-zc,y=p[1],z=p[2];const x1=x*cyw+z*syw,z1=-x*syw+z*cyw;const y2=y*cp-z1*sp,z2=y*sp+z1*cp;return [w/2+(x1+(ST.o3.px||0))*S,h/2-(y2+(ST.o3.py||0))*S,z2];};
+  const L=[-0.35,0.75,0.56];
+  const out=[];
+  for(const q of Q){const a=T(q.v[0]),b=T(q.v[1]),c2=T(q.v[2]),d=T(q.v[3]);
+    const area=(b[0]-a[0])*(c2[1]-a[1])-(c2[0]-a[0])*(b[1]-a[1])+(c2[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(c2[1]-a[1]);
+    if(q.k==='h'?area<0:area>0)continue;if(Math.abs(area)<0.5)continue;
+    // Normale im Sichtraum
+    const ux=c2[0]-a[0],uy=-(c2[1]-a[1]),uz=c2[2]-a[2],vx=d[0]-b[0],vy=-(d[1]-b[1]),vz=d[2]-b[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
+    let br=0.32+0.68*Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);const sp2=Math.pow(Math.max(0,ny*0.5+nz*0.85),28)*0.35;
+    const cc=COL[q.k]||COL.o;const col='rgb('+Math.min(255,cc[0]*br+255*sp2|0)+','+Math.min(255,cc[1]*br+255*sp2|0)+','+Math.min(255,cc[2]*br+255*sp2|0)+')';
+    out.push([(a[2]+b[2]+c2[2]+d[2])/4,a,b,c2,d,col]);}
+  out.sort((p,q)=>p[0]-q[0]);
+  for(const o of out){ctx.fillStyle=o[5];ctx.strokeStyle=o[5];ctx.lineWidth=0.6;ctx.beginPath();ctx.moveTo(o[1][0],o[1][1]);ctx.lineTo(o[2][0],o[2][1]);ctx.lineTo(o[3][0],o[3][1]);ctx.lineTo(o[4][0],o[4][1]);ctx.closePath();ctx.fill();ctx.stroke();}
+  // Werkzeugposition
+  if(seg){const p=posAt(seg,f);const ph=(seg.tool.kind==='fraes'?(seg.C||0):0)*Math.PI/180;const r=p[1];const yy=(seg.y0||0);
+    const P3=[p[0],r*Math.cos(ph)-yy*Math.sin(ph),r*Math.sin(ph)+yy*Math.cos(ph)];const s=T(P3);
+    const P4=[p[0]+(c.dir<0?6:-6),(r+8)*Math.cos(ph),(r+8)*Math.sin(ph)];const s2=T(P4);
+    ctx.strokeStyle='#FF4D00';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(s2[0],s2[1]);ctx.lineTo(s[0],s[1]);ctx.stroke();
+    ctx.fillStyle='#FF4D00';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s[0],s[1],4.5,0,7);ctx.fill();ctx.stroke();
+    ctx.font='700 10px ui-monospace,monospace';ctx.fillStyle='#111214';ctx.textAlign='left';ctx.fillText(seg.tool.label,s2[0]+6,s2[1]-4);}
+  ctx.fillStyle='rgba(17,18,20,.55)';ctx.font='600 9px ui-monospace,monospace';ctx.textAlign='left';ctx.fillText('ZIEHEN = DREHEN · 2 FINGER / RAD = ZOOM · 2× TIPPEN = ANSICHT',8,h-8);
+}
+window.s2View3=function(v){ST.v3=v===2?2:v===1?1:0;try{localStorage.setItem('CT_SIM_V3',ST.v3);}catch(e){}document.querySelectorAll('#s2 .s2-v3 button').forEach((b,i)=>b.classList.toggle('on',i===ST.v3));
+  document.querySelectorAll('#s2-cvs canvas').forEach(cv=>{cv.style.touchAction=ST.v3===2?'none':(view(cv.dataset.k).s>1?'none':'pan-y');});draw();};
+
+window.s2Parse=parse;window.s2Draw=()=>draw();
 })();
 
 </script>
