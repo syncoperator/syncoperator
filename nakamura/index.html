@@ -10457,7 +10457,7 @@ function pdfPickPrint(i){
   setTimeout(makePDF,150);
 }
 // ═══ PIN KEYPAD ═══
-const APP_VER='20261213-1810';
+const APP_VER='20261213-1835';
 console.log('CITITOOL Version',APP_VER);
 let pinVal='';
 // Tasten direkt an pointerdown hängen — click kann auf iOS/Chrome verschluckt werden
@@ -11851,7 +11851,7 @@ body.rc-wide #m-calc.rp-on .sheet{padding-top:0!important}
 #m-sim.s2-edit:not(.ed-s-sim) #s2{display:none!important}
 #m-sim.s2-edit.ed-s-sim #ed-side{display:none}
 .ed-hc{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}
-.ed-chip{flex:none;height:34px;padding:0 11px;border-radius:10px;border:0;background:#EBEDF0;font:700 11.5px var(--mono);color:var(--ink);cursor:pointer;display:flex;align-items:center;white-space:nowrap}
+.ed-chip{flex:none;gap:4px;height:34px;padding:0 11px;border-radius:10px;border:0;background:#EBEDF0;font:700 11.5px var(--mono);color:var(--ink);cursor:pointer;display:flex;align-items:center;white-space:nowrap}
 .ed-chip[hidden]{display:none}
 .ed-chip.g{background:#E7F4EC;color:#1E7A46}.ed-chip.o{background:#FFF1E8;color:#C2410C}.ed-chip.r{background:#FDECEC;color:#B91C1C}
 .ed-hb{flex:none;height:38px;padding:0 13px;border-radius:12px;border:1.5px solid var(--ink);background:var(--card);font:700 13px var(--sans);color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:6px}
@@ -12085,6 +12085,13 @@ body.rc-wide #m-calc.rp-on .sheet{padding-top:0!important}
   .ed-gr{display:none}
 }
 #m-sim.s2-edit #s2 .s2-zh{display:none}
+
+.ed-ksv{width:100%;height:auto;background:#fff;border:1px solid var(--line2);border-radius:14px;margin-bottom:8px;display:block}
+.ed-ksv .ax{stroke:#9AA0A8;stroke-dasharray:10 3 2 3;stroke-width:1}
+.ed-ksv .pf{fill:#E9EBEF}.ed-ksv .pn{fill:none;stroke:#111214;stroke-width:1.8;stroke-linejoin:round}
+.ed-ksv .pt{fill:none;stroke:#FF4D00;stroke-width:1.4;stroke-dasharray:5 3}
+.ed-ksv text{font:700 10px var(--mono);fill:#2F6FED;text-anchor:middle}
+.ed-ksv text.nt{fill:#8A8E95;font-weight:500;text-anchor:end}
 
 </style><script>/* ═══ RECHNER v10 · CITITOOL ═══ */
 (function(){
@@ -13835,7 +13842,7 @@ const GV=()=>{try{return JSON.parse(localStorage.getItem('CT_ED_GEN')||'{}');}ca
 function gvSave(){try{localStorage.setItem('CT_ED_GEN',JSON.stringify(ED.gv));}catch(e){}}
 function gget(g,id,d){const o=ED.gv[g]||(ED.gv[g]={});return o[id]!=null?o[id]:d;}
 const fld=(g,id,lb,d,o)=>{o=o||{};const v=gget(g,id,d);return '<div class="ed-f'+(o.w?' w':'')+'"><label>'+lb+'</label>'+(o.opts?'<select id="gi-'+id+'" onchange="edGenUpd()">'+o.opts.map(x=>'<option'+(S(x[0])===S(v)?' selected':'')+' value="'+H(x[0])+'">'+H(x[1])+'</option>').join('')+'</select>'
-  :o.area?'<textarea id="gi-'+id+'" rows="3" oninput="edGenUpd()" autocapitalize="characters" spellcheck="false">'+H(v)+'</textarea>'
+  :o.area?'<textarea id="gi-'+id+'" rows="'+(o.rows||3)+'" oninput="edGenUpd()" autocapitalize="characters" spellcheck="false">'+H(v)+'</textarea>'
   :o.chk?'<button type="button" id="gi-'+id+'" class="ed-tg'+(v?' on':'')+'" onclick="this.classList.toggle(\'on\');edGenUpd()">'+H(o.chk)+'</button>'
   :'<input id="gi-'+id+'" value="'+H(v)+'" '+(o.txt?'autocapitalize="characters" inputmode="text"':'inputmode="decimal"')+' autocomplete="off" spellcheck="false" oninput="edGenUpd()"'+(o.ph?' placeholder="'+H(o.ph)+'"':'')+'>')+'</div>';};
 const gv=id=>{const e=$('gi-'+id);if(!e)return '';if(e.classList.contains('ed-tg'))return e.classList.contains('on');return e.value;};
@@ -13879,20 +13886,12 @@ const GEN={
     P.forEach((z,i)=>{if(i===0)L.push('G0X'+nc(xa)+'Z'+nc(z));else L.push('Z'+nc(z));L.push('G1X'+nc(xg)+(i===0?'F'+F:''));if(U&&+num(U)>0)L.push('G4U'+U);L.push('G0X'+nc(xa));});
     let out=L;const t=S(gv('t')).trim();if(t){const o={s:'120'};out=head(k,nextN(k),tNorm(t),'STECHST. '+nc(B).replace(/\.$/,'')+'MM',o).concat(out,foot(k,o));}
     return {text:out.join('\n'),info:(nb<B?'⚠ Nut schmaler als Platte · ':'')+'Vorderflanke Z'+nc((ro?-1:1)*z1)+' → Befehl Z'+nc(P[0])+' ('+(ro?'Flanke − Platte':'Bezug links = Flanke')+') · '+P.length+' Stich'+(P.length>1?'e':'')};}},
- kon:{n:'Kontur',s:'Ø · Z · Fase · R',
-  f(){const g='kon';const rows=gget(g,'rows',[{d:'36',z:'5',e:'F.5'},{d:'40',z:'15',e:'R.5'},{d:'45',z:'30',e:''}]);ED.gv.kon=ED.gv.kon||{};ED.gv.kon.rows=rows;
-    return fld(g,'c0','Stirnfase','.5')+fld(g,'f','F','.15')+fld(g,'ai','Art','a',{opts:[['a','Außen'],['i','Innen']]})+fld(g,'xr','Abheben auf Ø','50')
-     +'<div class="ed-kt w"><div class="ed-kh"><span>Ø</span><span>bis Z (Länge)</span><span>Übergang zum nächsten Ø</span><span></span></div>'
-     +rows.map((r,i)=>'<div class="ed-kr"><input data-r="'+i+'" data-f="d" value="'+H(r.d)+'" inputmode="decimal" oninput="edKon(this)"><input data-r="'+i+'" data-f="z" value="'+H(r.z)+'" inputmode="decimal" oninput="edKon(this)"><input data-r="'+i+'" data-f="e" value="'+H(r.e)+'" placeholder="F.5 / R.5 / leer" autocapitalize="characters" oninput="edKon(this)"><button onclick="edKonDel('+i+')">'+ic('x')+'</button></div>').join('')
-     +'<button class="ed-kadd" onclick="edKonAdd()">+ Absatz</button></div>';},
-  c(){const k=ED.k,ro=isRO(k),sg=ro?-1:1;const rows=(gget('kon','rows',[])).map(r=>({d:num(r.d),z:num(r.z),e:S(r.e).toUpperCase().replace(/\s/g,'')})).filter(r=>r.d>0&&r.z>0);if(!rows.length)return {text:'',info:'Absätze eingeben'};
-    const inner=gv('ai')==='i',c0=Math.max(0,gn('c0')||0),F=gv('f')||'.15';const sd=inner?-1:1;const L=[];const d0=rows[0].d;
-    L.push('G0X'+nc(d0-sd*2*c0)+'Z'+nc(sg*1),'G1Z0F'+F);if(c0>0)L.push('G1X'+nc(d0)+'Z'+nc(sg*c0));else L.push('G1X'+nc(d0));
-    rows.forEach((r,i)=>{L.push('G1Z'+nc(sg*r.z));const nx=rows[i+1];if(!nx)return;const s=Math.sign(nx.d-r.d)||1;const e=r.e;let m;
-      if((m=e.match(/^F(\d*\.?\d+)/))){const c=+m[1];L.push('G1X'+nc(nx.d-s*2*c));L.push('G1X'+nc(nx.d)+'Z'+nc(sg*(r.z+c)));}
-      else if((m=e.match(/^R(\d*\.?\d+)/)))L.push('G1X'+nc(nx.d)+',R'+nc(+m[1]));else L.push('G1X'+nc(nx.d));});
-    const xr=gn('xr');if(xr>0)L.push('G1X'+nc(xr)+'F1');
-    return {text:L.join('\n'),info:rows.length+' Absätze · Z '+(ro?'negativ (RO)':'positiv (RU)')+' · Fase als Punkt, Radius als ,R'};}},
+ kon:{n:'Kontur',s:'Text → Programm',
+  f(){const g='kon';return fld(g,'txt','Kontur – eine Zeile pro Absatz','Z-20 X15 Schräge 2x30\nZ-49 X13 Schräge 1.5x30\nZ-54 X17 Schräge 2x30\nZ-75 X15 Schräge 1.5x30\nZ-80 X20 Schräge 2x30',{area:1,w:1,rows:6})
+    +fld(g,'x0','Start-Ø an Z0','12')+fld(g,'c0','Stirnfase 45°','1')+fld(g,'ze','Ende Z','-103.4')
+    +fld(g,'rn','Schneidenradius (0 = aus)','.4')+fld(g,'dn','Schräge bei Ø kleiner','vor',{opts:[['vor','vor Z (an der Kante)'],['nach','nach Z']]})+fld(g,'out','Ausgabe','g71',{opts:[['kon','Nur Kontur'],['g71','G71 + G70'],['blk','Werkzeugblock']]})
+    +fld(g,'raw','Rohteil-Ø','20')+fld(g,'f','F Schlichten','.1')+fld(g,'t','Werkzeug T','0303',{txt:1})+fld(g,'pl','',true,{chk:'Plandrehen'});},
+  c(){return konText();}},
  wc:{n:'Wartecode',s:'RO + RU zusammen',
   f(){const g='wc';const o=other(ED.k);const def=partnerDefault();ED.gv.wc=ED.gv.wc||{};ED.gv.wc.c=String(freeWait());ED.gv.wc.pl=String(def+1);
     return fld(g,'c','Code M','')+fld(g,'tx','Text','WARTEN',{txt:1,w:1})+fld(g,'pl','Partner '+KN(o)+' nach Satz','')+'<div class="ed-f w"><label>Hier</label><div class="ed-ro">'+KN(ED.k)+' nach Satz '+(ED.line+1)+'</div></div>'+waitTable();},
@@ -13912,6 +13911,66 @@ const GEN={
 window.edKon=function(el){const r=gget('kon','rows',[]);r[+el.dataset.r][el.dataset.f]=el.value;ED.gv.kon.rows=r;gvSave();edGenUpd(true);};
 window.edKonAdd=function(){const r=gget('kon','rows',[]);const l=r[r.length-1]||{d:'',z:''};r.push({d:'',z:'',e:''});ED.gv.kon.rows=r;gvSave();edGen('kon');};
 window.edKonDel=function(i){const r=gget('kon','rows',[]);r.splice(i,1);ED.gv.kon.rows=r;gvSave();edGen('kon');};
+
+/* ── Kontur aus Text (Z X Schräge LxA) ── */
+function konParse(txt,ro){const rows=[],bad=[];
+  S(txt).split(/\n|;/).forEach((raw,li)=>{let s=raw.toUpperCase().replace(/,/g,'.').replace(/[×*]/g,'X').replace(/Ø/g,' D').trim();if(!s)return;let sch=null,rad=null;
+    s=s.replace(/(SCHR(?:Ä|AE|A)?G?E?\.?|СКОС|KEGEL)\s*(\d*\.?\d+)\s*X\s*(\d*\.?\d+)\s*°?/,(m,k,L,A)=>{sch={L:+L,A:+A};return ' ';});
+    s=s.replace(/(FASE|ФАСКА|FA)\s*(\d*\.?\d+)(\s*X\s*45)?/,(m,k,c)=>{sch={L:+c,A:45};return ' ';});
+    s=s.replace(/(?:^|\s)(?:R|РАДИУС)\s*(\d*\.?\d+)/,(m,r)=>{rad=+r;return ' ';});
+    const zm=s.match(/Z\s*(-?\d*\.?\d+)/),xm=s.match(/(?:X|D)\s*(\d*\.?\d+)/);
+    if(!zm&&!xm){bad.push(li+1);return;}let z=zm?+zm[1]:null;if(z!=null){if(ro&&z>0)z=-z;if(!ro&&z<0)z=-z;}
+    rows.push({z,x:xm?+xm[1]:null,sch,rad,li:li+1});});
+  return {rows,bad};}
+function konText(){const k=ED.k,ro=isRO(k),sz=ro?-1:1;const P=konParse(gv('txt'),ro);const rows=P.rows.slice();const warn=[];
+  let x0=gn('x0');if(rows.length&&rows[0].x!=null&&(rows[0].z==null||rows[0].z===0)){const r0=rows.shift();x0=r0.x;}
+  if(!(x0>0))return {text:'',info:'Start-Ø eingeben (oder erste Zeile „Z0 X12“)'};
+  let ze=gn('ze');if(rows.length&&rows[rows.length-1].x==null&&rows[rows.length-1].z!=null){ze=rows.pop().z;}
+  if(!rows.length)return {text:'',info:'Absätze eingeben, z.B. „Z-20 X15 Schräge 2x30“'};
+  const c0=Math.max(0,gn('c0')||0),Rn=Math.max(0,gn('rn')||0),after=gv('dn')==='nach';
+  // Nennkontur (z,r) + Kantenradius je Punkt
+  const Pn=[];const add=(z,r,rr)=>{const l=Pn[Pn.length-1];if(l&&Math.abs(l[0]-z)<1e-6&&Math.abs(l[1]-r)<1e-6){if(rr)l[2]=rr;return;}Pn.push([z,r,rr||0]);};
+  let cur=x0/2,zc=0;if(c0>0){add(0,cur-c0);add(sz*c0,cur);}else add(0,cur);
+  rows.forEach(rw=>{if(rw.z==null){warn.push('Zeile '+rw.li+': Z fehlt');return;}if(sz*(rw.z-zc)<-1e-6)warn.push('Zeile '+rw.li+': Z geht zurück');
+    const rN=rw.x!=null?rw.x/2:cur;const zs=rw.z;const up=rN>cur;const h=Math.abs(rN-cur);
+    if(h<1e-6){zc=zs;return;}
+    if(rw.sch){const ta=Math.tan(rw.sch.A*Math.PI/180);const d=rw.sch.L*ta;
+      if(up){if(d>=h-1e-6){if(d>h+1e-3)warn.push('Zeile '+rw.li+': Schräge über ganze Stufe');add(zs,cur);add(zs+sz*h/ta,rN,rw.rad);}else{add(zs,cur);add(zs,rN-d);add(zs+sz*rw.sch.L,rN,rw.rad);}}
+      else if(!after){const L=d>=h?h/ta:rw.sch.L;if(d>h+1e-3)warn.push('Zeile '+rw.li+': Schräge über ganze Stufe');add(zs-sz*L,cur,rw.rad);add(zs,cur-Math.min(d,h));add(zs,rN);}
+      else{const L=d>=h?h/ta:rw.sch.L;add(zs,cur,rw.rad);add(zs+sz*L,cur-Math.min(d,h));add(zs+sz*L,rN);}}
+    else{add(zs,cur,up?0:rw.rad);add(zs,rN,up?rw.rad:0);}
+    cur=rN;zc=Pn[Pn.length-1][0];});
+  if(ze!=null&&isFinite(ze)&&sz*(ze-zc)>0)add(ze,cur);
+  // Schneidenbahn ohne SRK (gedachte Schneidenspitze)
+  const T=[];const szs=ro?1:-1;const seg=[];for(let i=0;i<Pn.length-1;i++){const a=Pn[i],b=Pn[i+1];const dz=b[0]-a[0],dr=b[1]-a[1],L=Math.hypot(dz,dr);if(L<1e-9)continue;const t=[dz/L,dr/L];const n=ro?[t[1],-t[0]]:[-t[1],t[0]];
+    seg.push({a,b,t,sh:[Rn*n[0]-szs*Rn,Rn*n[1]-Rn]});}
+  const isect=(p1,d1,p2,d2)=>{const det=d1[0]*(-d2[1])-d1[1]*(-d2[0]);if(Math.abs(det)<1e-9)return null;const bz=p2[0]-p1[0],br=p2[1]-p1[1];const s=(bz*(-d2[1])-br*(-d2[0]))/det;return [p1[0]+s*d1[0],p1[1]+s*d1[1]];};
+  const verts=SG=>{const V=[];SG.forEach((s,i)=>{if(i===0){V.push([s.a[0]+s.sh[0],s.a[1]+s.sh[1],0]);return;}const p=SG[i-1];const cr=p.t[0]*s.t[1]-p.t[1]*s.t[0];const conv=cr*(ro?1:-1)>0;
+      let v=isect([p.a[0]+p.sh[0],p.a[1]+p.sh[1]],p.t,[s.a[0]+s.sh[0],s.a[1]+s.sh[1]],s.t);if(!v)v=[s.a[0]+s.sh[0],s.a[1]+s.sh[1]];const rn=s.a[2]||0;
+      V.push([v[0],v[1],conv?(Rn>0?Rn+rn:rn):Math.max(0,rn-Rn),conv,rn]);});const ls=SG[SG.length-1];V.push([Math.abs(ls.t[1])<1e-6?ls.b[0]:ls.b[0]+ls.sh[0],ls.b[1]+ls.sh[1],0]);return V;};
+  let SG=seg.slice(),V=verts(SG),guard=0;
+  while(guard++<50&&SG.length>1){let bad=-1;for(let i=0;i<SG.length;i++){const d=[V[i+1][0]-V[i][0],V[i+1][1]-V[i][1]];if(d[0]*SG[i].t[0]+d[1]*SG[i].t[1]<=1e-6){bad=i;break;}}if(bad<0)break;SG.splice(bad,1);V=verts(SG);}
+  V.forEach(v=>{if(v[3]===false&&v[4]>0&&v[4]<Rn)warn.push('Innenradius R'+nc(v[4])+' < Schneide');T.push([v[0],v[1],v[2]]);});
+  // Zeilen
+  const t0=SG[0].t;const k0=Math.abs(t0[0])>0.1?0.6/Math.abs(t0[0]):0;const Lp=k0?[T[0][0]-t0[0]*k0,T[0][1]-t0[1]*k0]:[T[0][0]-sz*0.6,T[0][1]];
+  const F=gv('f')||'.1';const out=[];let lx=null,lz=null;
+  T.forEach((v,i)=>{const X=nc(v[1]*2),Z=nc(v[0]);let s='';if(i===0)s='G1';if(X!==lx)s+='X'+X;if(Z!==lz)s+='Z'+Z;if(i===0)s+='F'+F;if(v[2]>0.0005)s+=',R'+nc(v[2]);if(s&&s!=='G1')out.push(s);lx=X;lz=Z;});
+  const mode=gv('out');const raw=gn('raw')||Math.ceil(Math.max(...Pn.map(p=>p[1]))*2+1);const ap=nc(Lp[1]*2),az=nc(Lp[0]);
+  let L=[];
+  if(mode==='kon')L=['G0X'+ap+'Z'+az].concat(out);
+  else{const g71=['G0X'+nc(raw+0.6)+'Z'+az,'G71U1.5R.3','G71P100Q200U.2W0F.2','N100G0X'+ap+'Z'+az].concat(out.slice(0,-1),['N200'+out[out.length-1]],['G70P100Q200','G0X'+nc(raw+4)]);
+    if(mode==='g71')L=g71;
+    else{const o={s:'180'};const t=tNorm(gv('t')||'0303');L=head(k,nextN(k),t,'SCHLICHTEN'+(Rn>0?' R'+nc(Rn).replace(/^\./,'0.'):''),o);L.splice(4,0,'(BAHN FUER RE'+nc(Rn).replace(/^\./,'0.')+' OHNE SRK)');
+      if(gv('pl'))L=L.concat(['G0X'+nc(raw+1)+'Z0','G1X-1.6F.08','G0Z'+(ro?'1.':'-1.')]);L=L.concat(g71,foot(k,o).slice(1));}}
+  // Vorschau
+  const svg=konSvg(Pn,T,ro);
+  return {text:L.join('\n'),svg,info:(P.bad.length?'⚠ Zeile '+P.bad.join(', ')+' nicht verstanden · ':'')+(warn.length?'⚠ '+warn.join(' · ')+' · ':'')+(Pn.length)+' Punkte · '+(Rn>0?'Bahn für Schneide R'+nc(Rn)+' ohne SRK (orange)':'Nennkontur')};}
+function konSvg(Pn,T,ro){const zs=Pn.map(p=>p[0]).concat(T.map(p=>p[0])),rs=Pn.map(p=>p[1]).concat(T.map(p=>p[1]));
+  const z0=Math.min(...zs,0),z1=Math.max(...zs,0),r1=Math.max(...rs);const W=600,pd=16;const sc=(W-2*pd)/((z1-z0)||1);const ex=Math.max(1,Math.min(4,110/((r1||1)*sc)));const Hh=Math.round(r1*sc*ex+34);
+  const X=z=>pd+(z-z0)*sc,Y=r=>Hh-14-r*sc*ex;const pl=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  const fill=pl([[Pn[0][0],0]].concat(Pn,[[Pn[Pn.length-1][0],0]]))+'Z';
+  const lab=[];let last=null;Pn.forEach(p=>{const d=nc(p[1]*2).replace(/\.$/,'');if(d!==last&&Math.abs(p[1]*2-Math.round(p[1]*2))<0.01){lab.push('<text x="'+X(p[0]).toFixed(1)+'" y="'+(Y(p[1])-5).toFixed(1)+'">Ø'+d+'</text>');}last=d;});
+  return '<svg viewBox="0 0 '+W+' '+Hh+'" class="ed-ksv"><line x1="'+pd+'" y1="'+(Hh-14)+'" x2="'+(W-pd)+'" y2="'+(Hh-14)+'" class="ax"/><path d="'+fill+'" class="pf"/><path d="'+pl(Pn)+'" class="pn"/><path d="'+pl(T)+'" class="pt"/>'+lab.join('')+(ex>1.05?'<text x="'+(W-pd)+'" y="'+(Hh-2)+'" class="nt">Ø '+ex.toFixed(1)+'× überhöht</text>':'')+'</svg>';}
 function curBlock(){const L=ED.buf[ED.k].split('\n');const st=blockStarts(L);let a=-1;st.forEach(s=>{if(s<=ED.line)a=s;});if(a<0)return null;const nx=st.find(s=>s>a);let b=(nx!=null?nx:L.length)-1;
   while(b>a&&!L[b].trim())b--;const m30=L.slice(a,b+1).findIndex(x=>/M30(?!\d)/.test(x.toUpperCase()));if(m30>0)b=a+m30-1;
   let t='';for(let j=a;j<=Math.min(b,a+4);j++){const m=L[j].replace(/\([^)]*\)/g,'').match(/T\d{4}/i);if(m){t=m[0].toUpperCase();break;}}return {a,b,t};}
@@ -13937,13 +13996,13 @@ function mirror(L,from,to,o){const toRU=to==='unten';const out=[];
   return out;}
 window.edIns=function(g){if(!ED.on)return;const el=$('ed-ins');el.hidden=false;el.innerHTML='<div class="ed-insb"><div class="ed-gr"></div><div class="ed-ih"><b>Einfügen</b><span id="ed-iw"></span><button class="ed-x" onclick="edInsClose()">'+ic('x')+'</button></div>'
   +'<div class="ed-gen">'+Object.keys(GEN).map(k=>'<button data-g="'+k+'" onclick="edGen(\''+k+'\')">'+H(k==='mir'?KN(ED.k)+' → '+KN(other(ED.k)):GEN[k].n)+'<small>'+H(GEN[k].s)+'</small></button>').join('')+'</div>'
-  +'<div class="ed-ib2"><div id="ed-form" class="ed-form"></div><div class="ed-pv"><div class="ed-gi" id="ed-gi"></div><div class="ed-pre" id="ed-pre"></div></div></div>'
+  +'<div class="ed-ib2"><div id="ed-form" class="ed-form"></div><div class="ed-pv"><div class="ed-gi" id="ed-gi"></div><div id="ed-svg"></div><div class="ed-pre" id="ed-pre"></div></div></div>'
   +'<div class="ed-ia"><button onclick="edInsClose()">Abbrechen</button><button class="k" id="ed-ido" onclick="edInsDo()">Einfügen</button></div></div>';
   ED.gv=Object.assign(GV(),ED.gv);edGen(g||ED.gen||'wz');};
 window.edInsClose=function(){const el=$('ed-ins');if(el){el.hidden=true;el.innerHTML='';}};
 window.edGen=function(g){ED.gen=g;document.querySelectorAll('#ed-ins .ed-gen button').forEach(b=>b.classList.toggle('on',b.dataset.g===g));$('ed-form').innerHTML=GEN[g].f();edGenUpd(true);};
 window.edGenUpd=function(noRead){const g=ED.gen;if(!noRead)readForm(g);else readForm(g);let r;try{r=GEN[g].c();}catch(e){r={text:'',info:'Fehler: '+e.message};}ED.genR=r;
-  const pre=r.pre||r.text;$('ed-pre').innerHTML=pre?pre.split('\n').map(l=>'<div>'+(hlLine(l).replace(/_/g,'<u>_</u>')||'&nbsp;')+'</div>').join(''):'<div class="ed-pe">—</div>';$('ed-gi').textContent=r.info||'';
+  const pre=r.pre||r.text;$('ed-pre').innerHTML=pre?pre.split('\n').map(l=>'<div>'+(hlLine(l).replace(/_/g,'<u>_</u>')||'&nbsp;')+'</div>').join(''):'<div class="ed-pe">—</div>';$('ed-gi').textContent=r.info||'';$('ed-svg').innerHTML=r.svg||'';
   const tg=r.targets||[{k:ED.k,at:ED.line}];$('ed-iw').textContent=tg.map(t=>KN(t.k)+' nach Satz '+(t.at+1)).join(' · ');$('ed-ido').textContent=r.targets&&r.targets.length>1?'In beide einfügen':'Einfügen · Satz '+(tg[0].at+2);$('ed-ido').disabled=!r.text;};
 window.edInsDo=function(){const r=ED.genR;if(!r||!r.text)return;snap();const tg=(r.targets||[{k:ED.k,at:ED.line,text:r.text}]).slice().sort((a,b)=>b.at-a.at);let first=null;
   tg.forEach(t=>{const L=ED.buf[t.k].split('\n');const ins=S(t.text).split('\n');const at=Math.min(L.length-1,Math.max(-1,t.at));L.splice(at+1,0,...ins);ED.buf[t.k]=L.join('\n');if(!first||t.k===(r.jump||ED.k))first={k:t.k,ln:at+1+(ins[0]===''?1:0)};});
