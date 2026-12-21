@@ -6518,7 +6518,14 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (moved.length) { save(); toast(`Doppelte NEU-Nummer: ${moved.join(', ')} · Etikett neu drucken`); }
     return moved.length;
   }
-  function biosTasks() {
+  // Prüfungen ein/aus + „So lassen“ (12/2026)
+  const B_CHK = [['bname', 'Bezeichnung'], ['bloc', 'Lagerort'], ['bmk', 'Hersteller'], ['bkb', 'Kategorie (KB)']];
+  const bChk = () => S.meta.bChk || {};
+  const bOn = k => bChk()[k] !== false;
+  const bGen = x => !/\d/.test((x.nm && x.nm.have) || '');   // BIOS-Name ohne Ziffern = allgemein („WENDESCHNEIDPLATTE“)
+  function biosTasks() { const ig = S.meta.bIgn || {};
+    return biosTasksAll().filter(x => !ig[x.key] && (!B_CHK.some(c => c[0] === x.kind) || bOn(x.kind)) && !(x.kind === 'bname' && bChk().gen && !bGen(x))); }
+  function biosTasksAll() {
     const out = [], dn = (S.meta.evDone ||= {}), cts = CAT.ts || 0;
     const add = (key, kind, t, text, copy) => out.push({ key, kind, t, text, copy: copy || '', done: kind !== 'bneu' && (dn[key] || 0) > cts });
     S.lib.filter(t => isNeu(t.firm)).forEach(t => add(`b:neu:${t.id}:${nzc(t.firm)}`, 'bneu', t, `${t.firm} · in BIOS anlegen, dann BIOS-Nummer eintragen · Gruppe ${neuGrp(t)}`, BIOSP.U(fullName(t))));
@@ -6724,19 +6731,46 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
         <div class="fb-in"><input class="mono" data-fbnin="${t.id}" inputmode="numeric" autocomplete="off" placeholder="BIOS-Nr. eintragen"><button type="button" class="btn sm primary" data-fbneu="${t.id}">Übernehmen</button></div></div><span></span></div>`; }).join('')}</div>
       <div class="hint">Nach dem Übernehmen scannt die alte NEU-Nummer weiter – Etikett trotzdem neu drucken.</div>`;
   }
+  const B_ORD = ['bnr', 'bname', 'bkb', 'bmk', 'bloc'], B_LBL = { bnr: 'ARTIKEL-NR.', bname: 'BEZ_1', bkb: 'KB', bmk: 'HERSTELLER', bloc: 'LAGERORT' };
+  function fbOldNew(x) {   // [alt, neu, Zusatz-HTML]
+    if (x.kind === 'bname' && x.nm) { const n = x.nm, lg = n.want.length > 30;
+      return [n.have || '—', lg && n.short ? n.short : n.want, lg ? `<i class="fb-lg">„${esc(n.want)}“ · ${n.want.length} Zeichen, BEZ_1 max. 30${n.short ? ' · gekürzt' : ' · selbst kürzen'}</i>` : '']; }
+    if (x.kind === 'bmk') return ['leer', x.copy, ''];
+    const q = String(x.text || '').match(/„([^“]*)“\s*→\s*„([^“]*)“/); if (q) return [q[1], q[2], ''];
+    return ['', '', esc(x.text || '')];
+  }
+  function fbCardHTML(t, xs, big) {
+    const nr = BIOSP.DIG(t.firm), keys = xs.map(x => x.key).join('|');
+    const fld = x => { const [o, n, extra] = fbOldNew(x), cp = x.kind === 'bname' ? (x.copy2 || x.copy) : x.copy;
+      return `<div class="bc-f"><input type="checkbox" class="bi-cb" data-fbt="${esc(x.key)}" aria-label="${B_KIND[x.kind]} eingetragen"><span class="bc-l">${B_LBL[x.kind] || B_KIND[x.kind]}</span>
+        <span class="bc-v">${o ? `<s>${esc(o)}</s>` : ''}${n ? `<b>${esc(n)}</b>` : ''}${extra ? `<small>${extra}</small>` : ''}<button type="button" class="link bc-ig" data-fbign="${esc(x.key)}">So lassen</button></span>
+        ${cp ? `<button type="button" class="bc-cp" data-fbcopy="${esc(cp)}">Kopieren</button>` : '<span></span>'}</div>`; };
+    return `<div class="bc ${big ? 'big' : ''}"><div class="bc-h">${nr ? `<button type="button" class="fb-nr" data-fbcopy="${nr}">${nr}</button>` : '<span class="fb-no">ohne Artikelnummer</span>'}<span class="bc-n">${xs.length} Änderung${xs.length === 1 ? '' : 'en'}</span></div>
+      <div class="bc-t">${esc(fullName(t))} <button type="button" class="link" data-fbcard="${t.id}">Karte ›</button></div>
+      ${xs.slice().sort((a, b) => B_ORD.indexOf(a.kind) - B_ORD.indexOf(b.kind)).map(fld).join('')}
+      <div class="bc-a"><button type="button" class="btn primary" data-fbtall="${esc(keys)}">✓ Alles eingetragen${big ? ' · weiter' : ''}</button>${big ? `<button type="button" class="btn" data-fbstep="skip:${t.id}">Später</button>` : ''}</div></div>`;
+  }
   function fbTaskHTML() {
     if (!CAT.rows.length) return `<div class="hint">Noch kein BIOS-Katalog geladen – Einstellungen → Excel ↑ Import mit dem BIOS-Excel. Dann erscheinen hier auch Bezeichnungen, die in BIOS geändert werden sollen.</div>`;
     const all = biosTasks().filter(x => x.kind !== 'bneu' && fbQOk(x.t)), open = all.filter(x => !x.done), today = new Date().toDateString(), dn = evDone();
     const done = all.filter(x => x.done && new Date(dn[x.key]).toDateString() === today);
-    const row = (x, isOpen) => `<div class="fb-row ${isOpen ? '' : 'done'}">
-      <input type="checkbox" class="bi-cb" data-fbt="${esc(x.key)}" ${isOpen ? '' : 'checked'} aria-label="in BIOS geändert">
-      <div class="fb-m">${BIOSP.DIG(x.t.firm) ? `<button type="button" class="fb-nr" data-fbcopy="${BIOSP.DIG(x.t.firm)}">${BIOSP.DIG(x.t.firm)}</button>` : '<span class="fb-no">ohne Artikelnummer</span>'}
-        <div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${fbChgHTML(x)}</div>
-        <div class="fb-lk">${x.copy ? `<button type="button" class="link" data-fbcopy="${esc(x.copy)}">${x.kind === 'bmk' ? 'Hersteller kopieren' : 'Neu kopieren'}</button>` : ''}${x.copy2 ? `<button type="button" class="link" data-fbcopy="${esc(x.copy2)}">Kurz kopieren</button>` : ''}<button type="button" class="link" data-fbcard="${x.t.id}">Karte öffnen ›</button></div></div><span></span></div>`;
-    return `<div class="sec-h">STAMMDATEN ÄNDERN · ${open.length}</div>
-      <div class="bi-list">${open.map(x => row(x, true)).join('') || '<div class="fb-empty">Bezeichnungen, Kategorien und Hersteller stimmen mit BIOS überein.</div>'}</div>
-      ${done.length ? `<div class="hint">Heute geändert: ${done.length} · <button type="button" class="link" data-fbx="tdone">anzeigen</button></div>${FB.tdone ? `<div class="bi-list">${done.map(x => row(x, false)).join('')}</div>` : ''}` : ''}
-      <div class="hint">Erledigte Punkte prüft der nächste BIOS-Excel: steht es dann noch falsch drin, kommt der Punkt wieder.</div>`;
+    const G = new Map(); open.forEach(x => { if (!G.has(x.t.id)) G.set(x.t.id, { t: x.t, xs: [] }); G.get(x.t.id).xs.push(x); });
+    const cards = [...G.values()], skip = FB.stSkip || (FB.stSkip = new Set());
+    const row = x => `<div class="fb-row done"><input type="checkbox" class="bi-cb" data-fbt="${esc(x.key)}" checked aria-label="in BIOS geändert"><div class="fb-m">${BIOSP.DIG(x.t.firm) ? `<span class="fb-nr">${BIOSP.DIG(x.t.firm)}</span>` : ''}<div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${fbChgHTML(x)}</div></div><span></span></div>`;
+    const allOpen = biosTasksAll().filter(x => x.kind !== 'bneu' && !x.done), ign = Object.keys(S.meta.bIgn || {}).length;
+    const chk = FB.chk ? `<div class="bc-chk">${B_CHK.map(([k, l]) => `<label class="bc-sw"><span>${l}</span><small>${allOpen.filter(x => x.kind === k).length}</small><input type="checkbox" data-bchk="${k}" ${bOn(k) ? 'checked' : ''}></label>`).join('')}
+        <label class="bc-sw"><span>Bezeichnung nur, wenn der BIOS-Name allgemein ist (ohne Zahlen, z. B. „WENDESCHNEIDPLATTE“)</span><small></small><input type="checkbox" data-bchk="gen" ${bChk().gen ? 'checked' : ''}></label>
+        ${ign ? `<div class="bc-ign">${ign} × „So lassen“ <button type="button" class="link" data-fbx="ignclr">zurückholen</button></div>` : ''}</div>` : '';
+    let body;
+    if (FB.step) { const rest = cards.filter(c => !skip.has(c.t.id)), c = rest[0];
+      const tot = Math.max(FB.stN || 0, cards.length); body = c ? `<div class="bc-sp"><span>${tot - rest.length + 1} / ${tot} Artikel</span><button type="button" class="link" data-fbstep="end">Liste</button></div>${fbCardHTML(c.t, c.xs, true)}`
+        : `<div class="fb-empty">${cards.length ? 'Alle übrigen auf „Später“ gestellt.' : '✓ Fertig – keine Stammdaten mehr offen.'}</div><div class="bc-a"><button type="button" class="btn" data-fbstep="end">Zur Liste</button></div>`; }
+    else body = `<div class="bi-list bc-l2">${cards.map(c => fbCardHTML(c.t, c.xs, false)).join('') || '<div class="fb-empty">Bezeichnungen, Kategorien und Hersteller stimmen mit BIOS überein.</div>'}</div>`;
+    return `<div class="sec-h">STAMMDATEN ÄNDERN · ${cards.length} ARTIKEL · ${open.length}</div>
+      <div class="bc-top">${cards.length && !FB.step ? '<button type="button" class="btn primary" data-fbstep="go">▶ Schritt für Schritt</button>' : ''}<button type="button" class="btn" data-fbx="chk" aria-expanded="${!!FB.chk}">⚙ Was prüfen</button></div>${chk}
+      ${body}
+      ${done.length && !FB.step ? `<div class="hint">Heute geändert: ${done.length} · <button type="button" class="link" data-fbx="tdone">anzeigen</button></div>${FB.tdone ? `<div class="bi-list">${done.map(row).join('')}</div>` : ''}` : ''}
+      <div class="hint">Ein Artikel = eine Karte: in BIOS einmal öffnen, von oben nach unten kopieren, dann ✓. Erledigtes prüft der nächste BIOS-Excel nach. „So lassen“ kommt nicht wieder.</div>`;
   }
   // ---------- Filter in „Für BIOS“ ----------
   const FBF_K = 'cititool_fb_filter';
@@ -6922,6 +6956,19 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   }
   if (!document.getElementById('fbCss')) document.head.insertAdjacentHTML('beforeend', `<style id="fbCss">
     #biosBody{gap:10px!important}
+    .bc-top{display:flex;gap:8px;flex-wrap:wrap}.bc-top .btn{flex:1 1 160px}
+    .bc{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;display:grid;gap:6px}.bc.big{border:2px solid var(--ink,#111);padding:16px}
+    .bc-l2{gap:8px!important}.bc-h{display:flex;align-items:center;gap:10px}.bc-n{margin-left:auto;font:600 11px var(--f-mono,monospace);color:var(--muted)}
+    .bc-t{font:600 14px/1.3 var(--f-head);text-transform:none}.bc-t .link{font-size:12px;margin-left:6px}
+    .bc-f{display:grid;grid-template-columns:auto 96px 1fr auto;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+    .bc-l{font:700 10.5px var(--f-mono,monospace);letter-spacing:.08em;color:var(--muted);padding-top:3px}
+    .bc-v{display:grid;gap:2px;min-width:0;font-size:13px;overflow-wrap:anywhere}.bc-v s{color:var(--muted);font-size:12px}.bc-v b{font-size:14px}.bc-v small{font-size:11.5px;color:var(--muted)}.fb-lg{font-style:italic}
+    .bc-ig{justify-self:start;font-size:11.5px!important;color:var(--muted)!important;padding:2px 0!important}
+    .bc-cp{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:7px 11px;font:600 12px var(--f-head);cursor:pointer;color:var(--fg)}.bc-cp:active{background:var(--ink,#111);color:#fff}
+    .bc-a{display:flex;gap:8px;margin-top:4px}.bc-a .btn{flex:1}.bc.big .bc-a .btn{min-height:50px}.bc.big .bc-a .btn.primary{flex:2}
+    .bc-sp{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--f-mono,monospace);color:var(--muted)}
+    .bc-chk{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:4px 12px}.bc-sw{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px;text-transform:none}.bc-sw:first-child{border-top:0}.bc-sw small{font:600 12px var(--f-mono,monospace);color:var(--muted)}.bc-sw input{width:20px;height:20px;accent-color:var(--accent,#FF4D00)}
+    .bc-ign{font-size:12px;color:var(--muted);padding:8px 0;border-top:1px solid var(--line)}
     .mab-h{display:flex;align-items:center;gap:10px;justify-content:space-between}.mab-m{display:flex;align-items:center;gap:6px}.mab-m b{font:700 17px var(--f-head);min-width:130px;text-align:center}
     .mab-a{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;cursor:pointer;color:var(--fg)}.mab-a:disabled{opacity:.35;cursor:default}
     .mab-st{padding:10px 12px;border-radius:12px;font-weight:600;font-size:14px;background:var(--soft,#eef0f2)}.mab-st.w{background:#FFEDE5;color:#8A2A00}.mab-st.ok{background:#EAF3DE;color:#27500A}
@@ -7071,8 +7118,13 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const fc = e.target.closest('[data-fbcard]');
     if (fc) { $('biosSheet').hidden = true; setView('lib'); openDetail(fc.dataset.fbcard); return; }
     const mk = e.target.closest('[data-mabk]'); if (mk) { FB.mabk = mk.dataset.mabk; mabRender(); return; }
+    const ta = e.target.closest('[data-fbtall]'); if (ta) { const now = Date.now(), dn = evDone(); ta.dataset.fbtall.split('|').forEach(k => dn[k] = now); save(); biosRenderFb(); render(); toast('✓ Eingetragen'); return; }
+    const fs = e.target.closest('[data-fbstep]'); if (fs) { const [a, id] = fs.dataset.fbstep.split(':'); if (a === 'go') { FB.step = true; FB.stSkip = new Set(); FB.stN = 0; FB.stN = new Set(biosTasks().filter(x => x.kind !== 'bneu' && !x.done && fbQOk(x.t)).map(x => x.t.id)).size; } else if (a === 'end') FB.step = false; else if (a === 'skip') (FB.stSkip ||= new Set()).add(id); biosRenderFb(); return; }
+    const fi2 = e.target.closest('[data-fbign]'); if (fi2) { const k = fi2.dataset.fbign; (S.meta.bIgn ||= {})[k] = Date.now(); save(); biosRenderFb(); render(); toastAct('So gelassen – kommt nicht wieder', 'Rückgängig', () => { delete S.meta.bIgn[k]; save(); biosRenderFb(); render(); }); return; }
     const x = e.target.closest('[data-fbx]'); if (!x) return;
     if (x.dataset.fbx === 'mab') { mabOpen(); return; }
+    if (x.dataset.fbx === 'chk') { FB.chk = !FB.chk; biosRenderFb(); return; }
+    if (x.dataset.fbx === 'ignclr') { if (!confirm('Alle „So lassen“ zurückholen?')) return; S.meta.bIgn = {}; save(); biosRenderFb(); render(); return; }
     if (x.dataset.fbx === 'mabx') { FB.mab = null; biosRenderFb(); return; }
     if (x.dataset.fbx === 'mabp' || x.dataset.fbx === 'mabn') { FB.mab = mabShift(FB.mab, x.dataset.fbx === 'mabp' ? -1 : 1); mabRender(); return; }
     if (x.dataset.fbx === 'mabprint') { mabPrint(); return; }
@@ -7112,6 +7164,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (e.target.dataset.cmpcol) { FB.cmp[e.target.dataset.cmpcol] = e.target.value; biosRenderFb(); return; }
     if (e.target.dataset.fbsel) { FB[e.target.dataset.fbsel] = e.target.value; fbSaveF(); biosRenderFb(); return; }
     if (e.target.dataset.fbt) { evDone()[e.target.dataset.fbt] = e.target.checked ? Date.now() : -Date.now(); save(); biosRenderFb(); return; }
+    if (e.target.dataset.bchk) { (S.meta.bChk ||= {})[e.target.dataset.bchk] = e.target.dataset.bchk === 'gen' ? e.target.checked : e.target.checked ? true : false; save(); biosRenderFb(); render(); return; }
     if (e.target.dataset.mabc) { const g = mabGroups(FB.mab).find(x => x.k === e.target.dataset.mabc); if (g) { const now = Date.now(), ids = new Set(g.ids); S.moves.forEach(m => { if (!ids.has(m.id)) return; if (e.target.checked) { if (!m.bios) m.bios = now; } else { delete m.bios; delete m.biosAuto; } }); }
       save(); mabRender(); render(); return; }
     const k = e.target.dataset.fb; if (!k) return;
@@ -12177,7 +12230,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-5';
+  const APP_VER = '2026.12.21-6';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
