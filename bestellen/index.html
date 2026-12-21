@@ -6487,6 +6487,10 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   const KB_ALL = new Set(Object.values(KB_OK).flat());
   const kbFam = t => { const b = baseOf(t.type || 'SONSTIGES'); return KB_FAM[b] || b; };
   const kbWant = t => { const f = kbFam(t); if (f === 'BOHRER') return av(t, 'mat') === 'VHM' ? 'VHM BOHRER' : 'BOHRER'; return (KB_OK[f] || [])[0] || ''; };
+  // Bezeichnung: zu langes Namensziel kursiv/grau, „Kurz“ hervorgehoben (das wird eingetragen)
+  const fbNmHTML = x => { const n = x.nm; if (!n) return esc(x.text); const old = `<span style="font-weight:400;color:#6b7079">„${esc(n.have || '—')}“ →</span>`;
+    if (n.want.length <= 30) return `${old} <b>„${esc(n.want)}“</b>`;
+    return `${old} <i style="font-weight:400;font-style:italic;color:#5b5f66">„${esc(n.want)}“ · ${n.want.length} Zeichen, BEZ_1 max. 30</i>${n.short ? `<br><span style="display:inline-block;margin-top:3px;font-weight:400">Kurz: <b style="font-weight:700;background:#FFEDE5;border-radius:4px;padding:0 4px">„${esc(n.short)}“</b></span>` : ''}`; };
   const B_KIND = { bneu: 'ARTIKEL ANLEGEN', bname: 'BEZEICHNUNG', bkb: 'KATEGORIE (KB)', bmk: 'HERSTELLER', bnr: 'ARTIKELNUMMER', bloc: 'LAGERORT' };
   // Gruppen-Vorschlag (erste 4 Ziffern der BIOS-Nummer) je Werkzeugart
   const NEU_GRP = { WENDEPLATTE: '2200', STECHPLATTE: '2200', GEWINDEPLATTE: '2200', HALTER: '2244', BOHRSTANGE: '2244', 'WP-BO': '2228 / 2230', ZENTRIERBOHRER: '2224', FRÄSER: '2234', REIBAHLE: '2237', GEWINDE: '2240', SENKER: '2233', SPANNZANGE: '2245', SPANNMITTEL: '2245' };
@@ -6523,7 +6527,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       const r = idx.get(f);
       if (!r) { add(`b:nr:${t.id}:${f}`, 'bnr', t, `Nummer ${f} nicht im BIOS-Katalog – prüfen`); return; }
       const want = BIOSP.U(fullName(t)), have = catLine1(r);
-      if (want && want !== have && isoUnsp(want) !== isoUnsp(have)) { const short = BIOSP.U([t.name, ...specsIn(t)].filter(Boolean).join(' ')); add(`b:name:${t.id}:${want}`, 'bname', t, `„${have || '—'}“ → „${want}“${want.length > 30 ? ` · ${want.length} Zeichen, BEZ_1 max. 30${short !== want && short.length <= 30 ? ` · kurz: „${short}“` : ''}` : ''}`, want); if (want.length > 30 && short !== want && short.length <= 30) out[out.length - 1].copy2 = short; }
+      if (want && want !== have && isoUnsp(want) !== isoUnsp(have)) { const short = BIOSP.U([t.name, ...specsIn(t)].filter(Boolean).join(' ')); add(`b:name:${t.id}:${want}`, 'bname', t, `„${have || '—'}“ → „${want}“${want.length > 30 ? ` · ${want.length} Zeichen, BEZ_1 max. 30${short !== want && short.length <= 30 ? ` · kurz: „${short}“` : ''}` : ''}`, want); if (want.length > 30 && short !== want && short.length <= 30) out[out.length - 1].copy2 = short; out[out.length - 1].nm = { have, want, short: want.length > 30 && short !== want && short.length <= 30 ? short : '' }; }
       const kb = BIOSP.U(r.k), fam = kbFam(t), ok = KB_OK[fam];
       if (ok && kb && !ok.includes(kb) && (KB_ALL.has(kb) || BIOSP.BRANDS.includes(kb))) add(`b:kb:${t.id}:${kbWant(t)}`, 'bkb', t, `KB „${kb}“ → „${kbWant(t)}“`, kbWant(t));
       const mk = BIOSP.U(t.maker).split(' ')[0];
@@ -6723,7 +6727,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const row = (x, isOpen) => `<div class="fb-row ${isOpen ? '' : 'done'}">
       <input type="checkbox" class="bi-cb" data-fbt="${esc(x.key)}" ${isOpen ? '' : 'checked'} aria-label="in BIOS geändert">
       <div class="fb-m">${BIOSP.DIG(x.t.firm) ? `<button type="button" class="fb-nr" data-fbcopy="${BIOSP.DIG(x.t.firm)}">${BIOSP.DIG(x.t.firm)}</button>` : '<span class="fb-no">ohne Artikelnummer</span>'}
-        <div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${esc(x.text)}</div>
+        <div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${fbNmHTML(x)}</div>
         <div class="fb-lk">${x.copy ? `<button type="button" class="link" data-fbcopy="${esc(x.copy)}">${x.kind === 'bmk' ? 'Hersteller kopieren' : 'Neu kopieren'}</button>` : ''}${x.copy2 ? `<button type="button" class="link" data-fbcopy="${esc(x.copy2)}">Kurz kopieren</button>` : ''}<button type="button" class="link" data-fbcard="${x.t.id}">Karte öffnen ›</button></div></div><span></span></div>`;
     return `<div class="sec-h">STAMMDATEN ÄNDERN · ${open.length}</div>
       <div class="bi-list">${open.map(x => row(x, true)).join('') || '<div class="fb-empty">Bezeichnungen, Kategorien und Hersteller stimmen mit BIOS überein.</div>'}</div>
@@ -6870,8 +6874,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (K === 'stamm') {   // Stammdaten: neue Artikel + Änderungen, unabhängig vom Monat
       const T = biosOpenTasks();
       const rows = T.map(x => { const t = x.t || {}, nr = x.kind === 'bneu' ? String(t.firm || '').toUpperCase() : (BIOSP.DIG(t.firm) || '–');
-        const det = x.kind === 'bneu' ? [BIOSP.U(fullName(t)), kbWant(t) && 'KB ' + kbWant(t), t.maker && 'Herst. ' + BIOSP.U(t.maker), t.makerArt && 'Nr. ' + t.makerArt].filter(Boolean).join(' · ') : x.text;
-        return `<tr><td class="n">☐</td><td class="nw">${esc(nr)}</td><td class="w" style="font-weight:400;font-style:italic">${esc(fullName(t))}</td><td class="nw">${esc(B_KIND[x.kind] || '')}</td><td class="w">${esc(det)}</td></tr>`; }).join('') || '<tr><td colspan="5">Keine Stammdaten offen.</td></tr>';
+        const det = x.kind === 'bneu' ? esc([BIOSP.U(fullName(t)), kbWant(t) && 'KB ' + kbWant(t), t.maker && 'Herst. ' + BIOSP.U(t.maker), t.makerArt && 'Nr. ' + t.makerArt].filter(Boolean).join(' · ')) : fbNmHTML(x);
+        return `<tr><td class="n">☐</td><td class="nw">${esc(nr)}</td><td class="w">${esc(fullName(t))}</td><td class="nw">${esc(B_KIND[x.kind] || '')}</td><td class="w">${det}</td></tr>`; }).join('') || '<tr><td colspan="5">Keine Stammdaten offen.</td></tr>';
       const nNeu = T.filter(x => x.kind === 'bneu').length;
       rpPrint({ title: 'BIOS Stammdaten', html: cabPgHTML('BIOS STAMMDATEN', 'NEU ANLEGEN UND ÄNDERN · UNABHÄNGIG VOM MONAT · EINTRAGEN UND ABHAKEN', [[T.length, 'OFFEN'], [nNeu, 'NEU ANLEGEN'], [T.length - nNeu, 'ÄNDERN']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>WERKZEUG</th><th>WAS</th><th>NEU IN BIOS</th>', rows, 5, ['EINGETRAGEN VON', 'DATUM']) });
       return;
