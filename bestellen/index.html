@@ -6490,7 +6490,11 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   // Bezeichnung: zu langes Namensziel kursiv/grau, „Kurz“ hervorgehoben (das wird eingetragen)
   const fbNmHTML = x => { const n = x.nm; if (!n) return esc(x.text); const old = `<span style="font-weight:400;color:#6b7079">„${esc(n.have || '—')}“ →</span>`;
     if (n.want.length <= 30) return `${old} <b>„${esc(n.want)}“</b>`;
-    return `${old} <i style="font-weight:400;font-style:italic;color:#5b5f66">„${esc(n.want)}“ · ${n.want.length} Zeichen, BEZ_1 max. 30</i>${n.short ? `<br><span style="display:inline-block;margin-top:3px;font-weight:400">Kurz: <b style="font-weight:700;background:#FFEDE5;border-radius:4px;padding:0 4px">„${esc(n.short)}“</b></span>` : ''}`; };
+    return `${old} <i style="font-weight:400;font-style:italic;color:#5b5f66">„${esc(n.want)}“ · ${n.want.length} Zeichen, BEZ_1 max. 30</i>${n.short ? `<br><span style="display:inline-block;margin-top:3px;font-weight:400">Kurz: <b style="font-weight:700;background:#FFEDE5;border-radius:4px;padding:0 4px">„${esc(n.short)}“</b></span>` : `<br><span style="font-weight:400;color:#6b7079">kein kurzer Vorschlag · selbst kürzen</span>`}`; };
+  // Änderung allgemein: alter Wert grau, neuer Wert fett (KB, Lagerort, Hersteller …)
+  const fbChgHTML = x => { if (x.nm) return fbNmHTML(x); const t = String(x.text || ''), g = s => `<span style="font-weight:400;color:#6b7079">${esc(s)}</span>`;
+    const i = t.lastIndexOf('→'); if (i >= 0) return `${g(t.slice(0, i + 1))} <b>${esc(t.slice(i + 1).trim())}</b>`;
+    const m = t.match(/^(.*?)(„[^“]*“)(.*)$/); return m ? `${g(m[1])}<b>${esc(m[2])}</b>${g(m[3])}` : esc(t); };
   const B_KIND = { bneu: 'ARTIKEL ANLEGEN', bname: 'BEZEICHNUNG', bkb: 'KATEGORIE (KB)', bmk: 'HERSTELLER', bnr: 'ARTIKELNUMMER', bloc: 'LAGERORT' };
   // Gruppen-Vorschlag (erste 4 Ziffern der BIOS-Nummer) je Werkzeugart
   const NEU_GRP = { WENDEPLATTE: '2200', STECHPLATTE: '2200', GEWINDEPLATTE: '2200', HALTER: '2244', BOHRSTANGE: '2244', 'WP-BO': '2228 / 2230', ZENTRIERBOHRER: '2224', FRÄSER: '2234', REIBAHLE: '2237', GEWINDE: '2240', SENKER: '2233', SPANNZANGE: '2245', SPANNMITTEL: '2245' };
@@ -6727,7 +6731,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const row = (x, isOpen) => `<div class="fb-row ${isOpen ? '' : 'done'}">
       <input type="checkbox" class="bi-cb" data-fbt="${esc(x.key)}" ${isOpen ? '' : 'checked'} aria-label="in BIOS geändert">
       <div class="fb-m">${BIOSP.DIG(x.t.firm) ? `<button type="button" class="fb-nr" data-fbcopy="${BIOSP.DIG(x.t.firm)}">${BIOSP.DIG(x.t.firm)}</button>` : '<span class="fb-no">ohne Artikelnummer</span>'}
-        <div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${fbNmHTML(x)}</div>
+        <div class="fb-t">${B_KIND[x.kind]}</div><div class="fb-s">${fbChgHTML(x)}</div>
         <div class="fb-lk">${x.copy ? `<button type="button" class="link" data-fbcopy="${esc(x.copy)}">${x.kind === 'bmk' ? 'Hersteller kopieren' : 'Neu kopieren'}</button>` : ''}${x.copy2 ? `<button type="button" class="link" data-fbcopy="${esc(x.copy2)}">Kurz kopieren</button>` : ''}<button type="button" class="link" data-fbcard="${x.t.id}">Karte öffnen ›</button></div></div><span></span></div>`;
     return `<div class="sec-h">STAMMDATEN ÄNDERN · ${open.length}</div>
       <div class="bi-list">${open.map(x => row(x, true)).join('') || '<div class="fb-empty">Bezeichnungen, Kategorien und Hersteller stimmen mit BIOS überein.</div>'}</div>
@@ -6874,7 +6878,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (K === 'stamm') {   // Stammdaten: neue Artikel + Änderungen, unabhängig vom Monat
       const T = biosOpenTasks();
       const rows = T.map(x => { const t = x.t || {}, nr = x.kind === 'bneu' ? String(t.firm || '').toUpperCase() : (BIOSP.DIG(t.firm) || '–');
-        const det = x.kind === 'bneu' ? esc([BIOSP.U(fullName(t)), kbWant(t) && 'KB ' + kbWant(t), t.maker && 'Herst. ' + BIOSP.U(t.maker), t.makerArt && 'Nr. ' + t.makerArt].filter(Boolean).join(' · ')) : fbNmHTML(x);
+        const det = x.kind === 'bneu' ? esc([BIOSP.U(fullName(t)), kbWant(t) && 'KB ' + kbWant(t), t.maker && 'Herst. ' + BIOSP.U(t.maker), t.makerArt && 'Nr. ' + t.makerArt].filter(Boolean).join(' · ')) : fbChgHTML(x);
         return `<tr><td class="n">☐</td><td class="nw">${esc(nr)}</td><td class="w">${esc(fullName(t))}</td><td class="nw">${esc(B_KIND[x.kind] || '')}</td><td class="w">${det}</td></tr>`; }).join('') || '<tr><td colspan="5">Keine Stammdaten offen.</td></tr>';
       const nNeu = T.filter(x => x.kind === 'bneu').length;
       rpPrint({ title: 'BIOS Stammdaten', html: cabPgHTML('BIOS STAMMDATEN', 'NEU ANLEGEN UND ÄNDERN · UNABHÄNGIG VOM MONAT · EINTRAGEN UND ABHAKEN', [[T.length, 'OFFEN'], [nNeu, 'NEU ANLEGEN'], [T.length - nNeu, 'ÄNDERN']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>WERKZEUG</th><th>WAS</th><th>NEU IN BIOS</th>', rows, 5, ['EINGETRAGEN VON', 'DATUM']) });
@@ -10285,8 +10289,8 @@ ${rows.map(r => `<tr><td class="n">${r.Datum} ${r.Zeit}</td><td>${r.Art}</td><td
     ord: [C('datum', 'Datum', 1, r => rpD(r.o.sentAt), 'n'), C('nr', 'Nr.', 1, r => r.o.nr || '', 'c'), C('wz', 'Werkzeug', 1, r => r.name, 'w'), C('artnr', 'Art.-Nr.', 1, r => r.i.firm || '', 'c'),
       C('hnr', 'Herst.-Nr.', 0, r => r.i.makerArt || '', 'c'), C('menge', 'Menge', 1, r => r.i.qty || '', 'n'), C('an', 'An', 0, r => r.o.to || ''), C('status', 'Status', 1, r => ordSt(r.i)),
       C('erhalten', 'Erhalten', 0, r => rpD(r.i.deliveredAt), 'n'), C('auftrag', 'Zeichnung', 0, r => r.i.dwg || '', 'c')],
-    bios: [C('was', 'Was', 1, r => r.kind === 'task' ? B_KIND[r.x.kind] : 'BUCHUNG'), C('artnr', 'Art.-Nr.', 1, r => isNeu(r.t.firm) ? String(r.t.firm).toUpperCase() : (BIOSP.DIG(r.t.firm) || '—'), 'c nw'), C('wz', 'Werkzeug', 1, r => r.name, 'w'),
-      C('aend', 'Änderung', 1, r => r.kind === 'task' ? r.x.text : [r.g.aus && `AUSGABE ${fbSign(r.g.aus)}`, r.g.ein && `EINGANG ${fbSign(r.g.ein)}`, r.g.inv && `INVENTUR ${fbSign(r.g.inv)}`].filter(Boolean).join(' · ')),
+    bios: [Object.assign(C('was', 'Was', 1, r => r.kind === 'task' ? B_KIND[r.x.kind] : 'BUCHUNG', 'nw'), {}), C('artnr', 'Art.-Nr.', 1, r => isNeu(r.t.firm) ? String(r.t.firm).toUpperCase() : (BIOSP.DIG(r.t.firm) || '—'), 'c nw'), C('wz', 'Werkzeug', 1, r => r.name, 'w'),
+      Object.assign(C('aend', 'Änderung', 1, r => r.kind === 'task' ? r.x.text : [r.g.aus && `AUSGABE ${fbSign(r.g.aus)}`, r.g.ein && `EINGANG ${fbSign(r.g.ein)}`, r.g.inv && `INVENTUR ${fbSign(r.g.inv)}`].filter(Boolean).join(' · ')), { h: r => r.kind === 'task' ? fbChgHTML(r.x) : null }),
       C('neu', 'Neu für BIOS', 0, r => r.kind === 'task' ? (r.x.copy2 || r.x.copy || '') : '', 'c'), C('menge', 'Stück', 1, r => r.kind === 'buch' ? fbSign(r.g.net) : '', 'n'),
       C('bestand', 'Bestand jetzt', 1, r => r.kind === 'buch' && hasStock(r.t) ? r.t.stock : '', 'n'), C('loc', 'Lagerort', 0, r => U(r.t.loc || '')), C('seit', 'Seit', 0, r => r.kind === 'buch' ? rpD(r.g.from) : '', 'n'),
       C('ok', 'Eingetragen', 1, () => '', 'box')],
@@ -10425,7 +10429,7 @@ tr.sum td{border-top:1.5px solid #000;border-bottom:0;font:700 8.4pt "JetBrains 
   function rpParts() {
     const rows = rpData(), defs = rpDefs(), photo = !!RP.photos;
     const ncol = defs.length + (photo ? 1 : 0), mi = defs.findIndex(c => c.k === 'menge');
-    const cell = (c, r) => c.cls === 'box' ? '<td class="box"><span></span></td>' : `<td class="${c.cls}">${esc(String(c.get(r) ?? ''))}</td>`;
+    const cell = (c, r) => { if (c.cls === 'box') return '<td class="box"><span></span></td>'; const h = c.h && c.h(r); return `<td class="${c.cls}">${h != null ? h : esc(String(c.get(r) ?? ''))}</td>`; };
     const tr = r => `<tr>${photo ? `<td class="ph">${(r.t && r.t.img) || (r.i && imgOf(r.i)) ? `<img src="${(r.t && r.t.img) || imgOf(r.i)}" alt="">` : '<i></i>'}</td>` : ''}${defs.map(c => cell(c, r)).join('')}</tr>`;
     const gs = rpGroups(rows), unit = RP.type === 'ord' ? 'POS.' : RP.type === 'best' ? 'WERKZEUGE' : 'STÜCK';
     const body = gs.map(([k, rs]) => (k !== null ? `<tr class="gh"><td colspan="${ncol}">${esc(k)}<span>${rs.length} ${RP.type === 'buch' ? 'BUCHUNGEN' : 'ZEILEN'}${RP.type !== 'best' && RP.type !== 'ord' ? ' · ' + rs.reduce((s, r) => s + rpNum(r), 0) + ' ' + unit : ''}</span></td></tr>` : '') + rs.map(tr).join('')).join('');
@@ -12173,7 +12177,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-4';
+  const APP_VER = '2026.12.21-5';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
