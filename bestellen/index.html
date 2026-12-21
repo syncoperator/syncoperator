@@ -6848,7 +6848,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   const MAB_K = [['all', 'Alle'], ['aus', 'Entnahmen'], ['ein', 'Zugänge'], ['inv', 'Inventur'], ['stamm', 'Stammdaten']];
   function mabRender() {
     const ym = FB.mab, G = mabGroups(ym), K = FB.mabk || 'all', T = biosOpenTasks(), cl = mabClosed(ym);
-    const openG = G.filter(e => e.open), doneG = G.filter(e => !e.open), cnt = k => k === 'stamm' ? T.length : (k === 'all' ? openG : openG.filter(e => e.kinds.has(k))).length + (k === 'all' ? T.length : 0);
+    const openG = G.filter(e => e.open), doneG = G.filter(e => !e.open), cnt = k => k === 'stamm' ? T.length : (k === 'all' ? openG : openG.filter(e => e.kinds.has(k))).length;
     const pass = e => K === 'all' || e.kinds.has(K);
     const row = e => { const t = e.t, parts = [e.aus && `Ausgabe ${fbSign(e.aus)}`, e.rueck && `Rückgabe ${fbSign(e.rueck)}`, e.ein && `Eingang ${fbSign(e.ein)}`, e.inv && `Inventur ${fbSign(e.inv)}`].filter(Boolean).join(' · ');
       return `<div class="fb-row ${e.open ? '' : 'done'}"><input type="checkbox" class="bi-cb" data-mabc="${esc(e.k)}" ${e.open ? '' : 'checked'} aria-label="in BIOS eingetragen">
@@ -6860,16 +6860,33 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     $('biosBody').innerHTML = `<div class="mab-h"><button type="button" class="btn sm" data-fbx="mabx">‹ Für BIOS</button><div class="mab-m"><button type="button" class="mab-a" data-fbx="mabp" aria-label="Vormonat">‹</button><b>${mabLabel(ym)}</b><button type="button" class="mab-a" data-fbx="mabn" aria-label="Nächster Monat" ${ym >= ymOf(new Date()) ? 'disabled' : ''}>›</button></div></div>
       <div class="mab-st ${cl ? 'ok' : openG.length ? 'w' : 'ok'}">${cl ? `✓ Abgeschlossen am ${fmtDs(cl.ts)}${openG.length ? ` · ${openG.length} noch offen` : ''}` : openG.length ? `${openG.length} Artikel offen · ${doneG.length} eingetragen` : G.length ? `Alle ${G.length} Artikel eingetragen · bereit zum Abschließen` : 'Keine Buchungen in diesem Monat'}</div>
       <div class="fb-chips mab-k">${MAB_K.map(([k, l]) => `<button type="button" data-mabk="${k}" aria-pressed="${K === k}">${l} <b>${cnt(k)}</b></button>`).join('')}</div>
-      ${list}${K === 'stamm' || K === 'all' ? (T.length ? fbNeuHTML() + fbTaskHTML() : K === 'stamm' ? '<div class="fb-empty">Keine Stammdaten offen.</div>' : '') : ''}
+      ${list}${K === 'stamm' ? (T.length ? fbNeuHTML() + fbTaskHTML() : '<div class="fb-empty">Keine Stammdaten offen.</div>') : ''}
       <div class="fb-hint">Entnahmen sind pro Artikel für den Monat zusammengezählt: 1 Zeile = 1 Buchung in BIOS. Stammdaten gelten unabhängig vom Monat.</div>
-      <div class="fb-foot"><span class="fb-fc"><b>${openG.length}</b> offen</span><button type="button" class="btn" data-fbx="mabprint">Liste drucken</button>${openG.length ? '<button type="button" class="btn" data-fbx="maball">Alle als erledigt</button>' : ''}<button type="button" class="btn primary" data-fbx="mabclose">${cl ? 'Erneut abschließen' : 'Monat abschließen'}</button></div>`;
+      <div class="fb-foot"><span class="fb-fc">${K === 'stamm' ? `<b>${T.length}</b> Stammdaten` : `<b>${openG.filter(pass).length}</b> offen`}</span><button type="button" class="btn" data-fbx="mabprint">${K === 'stamm' ? 'Stammdaten drucken' : K === 'all' ? 'Liste drucken' : MAB_K.find(x => x[0] === K)[1] + ' drucken'}</button>${openG.filter(pass).length && K !== 'stamm' ? '<button type="button" class="btn" data-fbx="maball">Alle als erledigt</button>' : ''}<button type="button" class="btn primary" data-fbx="mabclose">${cl ? 'Erneut abschließen' : 'Monat abschließen'}</button></div>`;
     biosBtnSync();
   }
   function mabPrint() {
-    const ym = FB.mab, K = FB.mabk || 'all', G = mabGroups(ym).filter(e => e.open && (K === 'all' || K === 'stamm' || e.kinds.has(K)));
+    const ym = FB.mab, K = FB.mabk || 'all', kl = (MAB_K.find(x => x[0] === K) || ['', ''])[1];
+    if (K === 'stamm') {   // Stammdaten: neue Artikel + Änderungen, unabhängig vom Monat
+      const T = biosOpenTasks();
+      const rows = T.map(x => { const t = x.t || {}, nr = x.kind === 'bneu' ? String(t.firm || '').toUpperCase() : (BIOSP.DIG(t.firm) || '–');
+        const det = x.kind === 'bneu' ? [BIOSP.U(fullName(t)), kbWant(t) && 'KB ' + kbWant(t), t.maker && 'Herst. ' + BIOSP.U(t.maker), t.makerArt && 'Nr. ' + t.makerArt].filter(Boolean).join(' · ') : x.text;
+        return `<tr><td class="n">☐</td><td class="nw">${esc(nr)}</td><td class="w">${esc(fullName(t))}</td><td class="nw">${esc(B_KIND[x.kind] || '')}</td><td class="w">${esc(det)}</td></tr>`; }).join('') || '<tr><td colspan="5">Keine Stammdaten offen.</td></tr>';
+      const nNeu = T.filter(x => x.kind === 'bneu').length;
+      rpPrint({ title: 'BIOS Stammdaten', html: cabPgHTML('BIOS STAMMDATEN', 'NEU ANLEGEN UND ÄNDERN · UNABHÄNGIG VOM MONAT · EINTRAGEN UND ABHAKEN', [[T.length, 'OFFEN'], [nNeu, 'NEU ANLEGEN'], [T.length - nNeu, 'ÄNDERN']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>WERKZEUG</th><th>WAS</th><th>NEU IN BIOS</th>', rows, 5, ['EINGETRAGEN VON', 'DATUM']) });
+      return;
+    }
+    const G = mabGroups(ym).filter(e => e.open && (K === 'all' || e.kinds.has(K)));
     const n = v => v ? fbSign(v) : '';
+    if (K !== 'all') {   // nur diese Art: eine Mengenspalte
+      const v = e => K === 'aus' ? e.aus + e.rueck : e[K];
+      const rows1 = G.map(e => `<tr><td class="n">☐</td><td class="nw">${e.nr || '–'}</td><td class="w">${esc(e.t ? fullName(e.t) : '–')}</td><td class="n"><b>${fbSign(v(e))}</b></td></tr>`).join('') || '<tr><td colspan="4">Alles eingetragen.</td></tr>';
+      rpPrint({ title: 'Monatsabschluss ' + mabLabel(ym) + ' ' + kl, html: cabPgHTML('MONATSABSCHLUSS ' + U(mabLabel(ym)) + ' · ' + U(kl), 'FÜR BIOS · PRO ARTIKEL ZUSAMMENGEZÄHLT · EINTRAGEN UND ABHAKEN', [[G.length, 'ARTIKEL'], [G.reduce((a, e) => a + Math.abs(v(e)), 0), 'STÜCK']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>BEZEICHNUNG</th><th class="n">MENGE</th>', rows1, 4, ['EINGETRAGEN VON', 'DATUM']) });
+      return;
+    }
     const rows = G.map(e => `<tr><td class="n">☐</td><td class="nw">${e.nr || '–'}</td><td class="w">${esc(e.t ? fullName(e.t) : '–')}</td><td class="n">${n(e.aus + e.rueck)}</td><td class="n">${n(e.ein)}</td><td class="n">${n(e.inv)}</td><td class="n"><b>${fbSign(e.net)}</b></td></tr>`).join('') || '<tr><td colspan="7">Alles eingetragen.</td></tr>';
-    rpPrint({ title: 'Monatsabschluss ' + mabLabel(ym), html: cabPgHTML('MONATSABSCHLUSS ' + U(mabLabel(ym)), 'FÜR BIOS · PRO ARTIKEL ZUSAMMENGEZÄHLT · EINTRAGEN UND ABHAKEN', [[G.length, 'OFFEN'], [G.reduce((a, e) => a - Math.min(0, e.aus + e.rueck), 0), 'STÜCK AUSGABE'], [G.reduce((a, e) => a + Math.max(0, e.ein), 0), 'STÜCK EINGANG']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>BEZEICHNUNG</th><th class="n">AUSG.</th><th class="n">EING.</th><th class="n">INV.</th><th class="n">NETTO</th>', rows, 7, ['EINGETRAGEN VON', 'DATUM']) });
+    const ttl = 'MONATSABSCHLUSS ' + U(mabLabel(ym)) + (K === 'all' ? '' : ' · ' + U(kl));
+    rpPrint({ title: 'Monatsabschluss ' + mabLabel(ym) + (K === 'all' ? '' : ' ' + kl), html: cabPgHTML(ttl, 'FÜR BIOS · PRO ARTIKEL ZUSAMMENGEZÄHLT · EINTRAGEN UND ABHAKEN', [[G.length, 'OFFEN'], [G.reduce((a, e) => a - Math.min(0, e.aus + e.rueck), 0), 'STÜCK AUSGABE'], [G.reduce((a, e) => a + Math.max(0, e.ein), 0), 'STÜCK EINGANG']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>BEZEICHNUNG</th><th class="n">AUSG.</th><th class="n">EING.</th><th class="n">INV.</th><th class="n">NETTO</th>', rows, 7, ['EINGETRAGEN VON', 'DATUM']) });
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-mabo]'); if (b) mabOpen(b.dataset.mabo); });
   function mabOpen(ym) { FB.mab = ym || mabDue() || mabShift(ymOf(new Date()), new Date().getDate() <= 10 ? -1 : 0); FB.mabk = 'all'; mabRender(); $('biosSheet').hidden = false; }
@@ -12152,7 +12169,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-2';
+  const APP_VER = '2026.12.21-3';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
