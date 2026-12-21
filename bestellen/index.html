@@ -1929,6 +1929,16 @@ html.kiosk #accPad{z-index:2000}html.kiosk #toast{z-index:2001}
 .nav .nv-more[aria-pressed="true"] .ni{color:inherit}
 .nmenu{position:fixed;z-index:70;width:min(290px,calc(100vw - 24px));background:var(--card);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px var(--line);padding:6px;display:flex;flex-direction:column;animation:pmIn .2s cubic-bezier(.2,.7,.2,1)}
 .nmenu[hidden]{display:none}
+.unsv-b{display:grid;grid-template-columns:1fr 1fr;gap:8px}.unsv-b #unsvSave{grid-column:1/-1;order:-1}
+.nmenu.qm{z-index:72;width:min(300px,calc(100vw - 24px));overflow-y:auto;overscroll-behavior:contain}
+.nmenu.qm button{min-height:52px;padding:8px 10px}
+.nmenu.qm .pi{width:34px;height:34px}.nmenu.qm .pi svg{width:19px;height:19px}
+.qm-h{padding:10px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.qm-h b{display:block;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.qm-h small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.nmenu.qm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+[data-lt="open"],[data-au="pick"],[data-home="open"],[data-bst="card"],[data-pick="toggle"]{-webkit-touch-callout:none}
+.qm-hold{transition:transform .18s,background .18s;transform:scale(.985);background:var(--bg)!important}
 .nmenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px;border:0;background:none;border-radius:12px;text-align:left;font:inherit;color:var(--fg);cursor:pointer}
 .nmenu button[aria-current="true"]{background:var(--bg)}
 .nmenu button:hover,.nmenu button:focus-visible{background:var(--bg)}
@@ -3003,6 +3013,14 @@ body.cb-dragging{cursor:grabbing}body.cb-dragging *{cursor:grabbing!important}
   </div>
 </div>
 
+<div id="unsv" class="sheetbg" style="z-index:57" hidden>
+  <div class="helpsheet" role="alertdialog" aria-modal="true" aria-labelledby="unsvT">
+    <h2 id="unsvT">Änderungen nicht gespeichert</h2>
+    <p class="lead" id="unsvX"></p>
+    <div class="unsv-b"><button type="button" class="btn" id="unsvDrop">Verwerfen</button><button type="button" class="btn" id="unsvGo">Weiter bearbeiten</button><button type="button" class="btn primary" id="unsvSave">Speichern</button></div>
+  </div>
+</div>
+<div class="nmenu qm" id="qmMenu" role="menu" hidden></div>
 <div id="cpSheet" class="sheetbg" style="z-index:56" hidden>
   <div class="helpsheet" role="dialog" aria-modal="true" aria-labelledby="cpT">
     <h2 id="cpT">Bereich</h2>
@@ -3462,9 +3480,17 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
   const commit = msg => { save(); render(); if (msg) { toast(msg); try { navigator.vibrate && navigator.vibrate(8); } catch {} } };
 
   // ---------- nav ----------
-  function setView(v) {
+  function scrollNow(y) {   // ohne Glätten zurück an die alte Stelle
+    if (!y) { window.scrollTo(0, 0); return; }
+    const r = document.documentElement, b = r.style.scrollBehavior; r.style.scrollBehavior = 'auto';
+    window.scrollTo(0, y); requestAnimationFrame(() => { window.scrollTo(0, y); r.style.scrollBehavior = b; });
+  }
+  const VSCR = {};   // Scroll-Stelle je Seite (Katalog je Reiter/Typ)
+  const vKey = v => v === 'lib' ? 'lib|' + (S.libTab || 'w') + '|' + (S.libType || '') : v;
+  function setView(v, o) {
     cabWideUpd();
     if (!accView(v)) v = 'home';
+    const from = S.view; if (from && from !== v) VSCR[vKey(from)] = window.scrollY;
     if (v !== 'orders') { S.minFocus = false; OF = 'all'; }
     S.view = v; try { localStorage.setItem('cititool_last_view', JSON.stringify({ v, ts: Date.now() })); } catch {}
     document.querySelectorAll('.nav button[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
@@ -3472,13 +3498,16 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
     navMoreSync(); navMenuClose(); navInd();
     if (v !== 'aus') camStop();
     const sec = $('v_' + v); sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter');
-    render(); window.scrollTo(0, 0);
+    render();
+    const y = o && o.restore && from !== v ? (VSCR[vKey(v)] || 0) : 0;
+    scrollNow(y);
     try { coachShow(v); } catch {}
   }
   document.querySelectorAll('.nav button[data-view]').forEach(b => b.onclick = () => {
     const v = b.dataset.view, from = S.view;
+    const f0 = v === 'aus' ? AU.filt + '|' + AU.locF : '';
     if (v === 'aus' && from !== 'aus' && lowStock().length) { AU.filt = 'min'; AU.locF = ''; }
-    setView(v);
+    setView(v, { restore: v !== 'aus' || f0 === AU.filt + '|' + AU.locF });
   });
   // ---------- Mehr-Menü (schmale Bildschirme) ----------
   const NAV_MORE = [['todo', 'Zu tun', 'Alles Offene an einem Ort'], ['prob', 'Probleme', 'Auffälligkeiten · Fehler · erledigt'], ['rep', 'Bericht', 'Auswerten · drucken · Excel'], ['arch', 'Archiv', 'Alte Bestellungen']];
@@ -3513,7 +3542,7 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nm === 'help') { navMenuClose(); $('helpBtn').click(); return; }
     if ((b.dataset.nm || '').startsWith('ws:')) { navMenuClose(); wsOpen(b.dataset.nm.slice(3)); return; }
-    if (b.dataset.view) setView(b.dataset.view);
+    if (b.dataset.view) setView(b.dataset.view, { restore: true });
   });
   document.addEventListener('click', e => { if (!e.target.closest('#navMenu,#navMore')) navMenuClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') navMenuClose(); });
@@ -4248,7 +4277,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
     if (a === 'deltype') { e.stopPropagation(); askDeleteType(b.dataset.type); return; }
     if (a === 'mvtype') { e.stopPropagation(); openCatPick(b.dataset.type); return; }
     if (a === 'type' && S.libEdit && isCustomType(b.dataset.type)) { openCatPick(b.dataset.type); return; }
-    if (a === 'type') { S.libType = b.dataset.type; S.ltQ = ''; $('ltQ').value = ''; S.ltFilter = []; renderLib(); window.scrollTo(0, 0); return; }
+    if (a === 'type') { VSCR.libHome = window.scrollY; S.libType = b.dataset.type; S.ltQ = ''; $('ltQ').value = ''; S.ltFilter = []; renderLib(); window.scrollTo(0, 0); return; }
     if (a === 'edit') { S.libEdit = !S.libEdit; renderLib(); return; }
     if (a === 'newq') { openToolWiz({ name: S.libQ }); return; }
     if (a === 'cat') { const r = catIndex().get(b.dataset.f); if (r) catOffer(r, x => openDetail(x.id)); return; }
@@ -4337,7 +4366,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
     if (k) S.meta.icons[S.icoTy] = k; else delete S.meta.icons[S.icoTy];
     $('icoSheet').hidden = true; commit(k ? `Icon für ${S.icoTy}: ${ICON_NAMES[k] || k}` : `Icon für ${S.icoTy}: automatisch`);
   });
-  $('ltBack').onclick = () => { S.libType = ''; renderLib(); window.scrollTo(0, 0); };
+  $('ltBack').onclick = () => { S.libType = ''; renderLib(); const y = VSCR.libHome || 0; scrollNow(y); };
   $('ltNew').onclick = () => openToolWiz({ type: S.libType });
   $('ltLabels').onclick = () => openLabels(S.lib.filter(t => (t.type || 'SONSTIGES') === S.libType).map(t => t.id));
   $('ltSort').addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (!b) return; S.ltSort = b.dataset.sort; renderLib(); });
@@ -4417,6 +4446,80 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   $('cfmNo').onclick = () => { $('cfm').hidden = true; cfmOk = null; };
   $('cfm').addEventListener('click', e => { if (e.target === $('cfm')) $('cfmNo').click(); });
   $('cfmOk').onclick = () => { $('cfm').hidden = true; const f = cfmOk; cfmOk = null; f && f(); };
+
+  // ---------- Schnellmenü: lange drücken (Telefon) / Rechtsklick (PC) auf eine Werkzeug-Zeile ----------
+  const QM_SEL = '[data-lt="open"],[data-au="pick"],[data-home="open"],[data-bst="card"],[data-pick="toggle"]';
+  const QM_COPY = '<svg class="cbi" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+  const QM = { id: null, lp: null, sup: 0 };
+  const qmTool = el => { const r = el && el.closest(QM_SEL); return r && !(typeof KS !== 'undefined' && KS.on) ? [r, S.lib.find(t => t.id === r.dataset.id)] : [null, null]; };
+  function qmOpen(t, x, y) {
+    const M = $('qmMenu'), st = stats(t.id), loc = U(t.loc || '').trim(), nr = t.firm || t.makerArt || '', mn = minOf(t);
+    const it = [
+      ['aus', 'Ausgeben', hasStock(t) ? `Bestand ${t.stock}${mn ? ' · Min ' + mn : ''}` : 'Entnahme buchen', cbIc('minus')],
+      ['order', st.inCart ? 'Auf der Liste' : 'Bestellen', st.inCart ? 'Menge ändern' : st.waiting ? 'Ist unterwegs · trotzdem' : 'Auf die Liste setzen', cbIc('list')],
+      loc && ['where', 'Wo liegt es?', loc, cbIc('grid')],
+      can('adm') && ['inv', 'Bestand zählen', hasStock(t) ? `jetzt ${t.stock}` : 'noch nicht erfasst', cbIc('inv')],
+      can('adm') && ['edit', 'Karte ändern', 'Min, Lagerort, Name …', cbIc('name')],
+      nr && ['copy', 'Art.-Nr. kopieren', nr, QM_COPY],
+      ['open', 'Karte öffnen', 'Alle Angaben', '<svg class="cbi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 10h6M7 14h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'],
+    ].filter(Boolean);
+    M.innerHTML = `<div class="qm-h"><b>${esc(fullName(t))}</b>${t.type ? `<small>${esc(t.type)}</small>` : ''}</div>` + it.map(([k, l, d, ic]) => `<button type="button" role="menuitem" data-qm="${k}"><span class="pi">${ic}</span><span><b>${l}</b><small>${esc(String(d))}</small></span></button>`).join('');
+    QM.id = t.id; M.style.left = '0px'; M.style.top = '0px'; M.style.maxHeight = ''; M.hidden = false;
+    const w = M.offsetWidth, h = M.offsetHeight, W = innerWidth, H = innerHeight, dn = H - y - 22, up = y - 22;
+    let L = Math.min(Math.max(12, x - 24), W - w - 12), T;
+    if (h <= dn) T = y + 10; else if (h <= up) T = y - h - 10;
+    else if (Math.max(dn, up) >= 220) { const m = Math.max(dn, up); M.style.maxHeight = m + 'px'; T = dn >= up ? y + 10 : y - m - 10; }   // Finger nicht verdecken
+    else T = Math.max(12, H - h - 12);
+    M.style.left = Math.round(L) + 'px'; M.style.top = Math.round(T) + 'px';
+    M.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function qmClose() { const M = $('qmMenu'); if (!M.hidden) { M.hidden = true; QM.id = null; } document.querySelectorAll('.qm-hold').forEach(e => e.classList.remove('qm-hold')); }
+  function qmCopy(v) {
+    const ok = () => toast('Kopiert: ' + v, true);
+    const fb = () => { try { const a = document.createElement('textarea'); a.value = v; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); } catch { toast(v); } };
+    try { navigator.clipboard.writeText(v).then(ok, fb); } catch { fb(); }
+  }
+  $('qmMenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-qm]'); if (!b) return;
+    const t = S.lib.find(x => x.id === QM.id), a = b.dataset.qm; qmClose(); if (!t) return;
+    if (a === 'aus') { closeDetail(); setView('aus'); mwOpen('aus', t); }
+    else if (a === 'order') orderTool(t);
+    else if (a === 'where') { const c = U(t.loc || '').trim(); if (cabRe.test(c)) cabGo(c, 'lib'); else toast('Lagerort: ' + c); }
+    else if (a === 'inv') { if (!can('adm')) { accDeny(); return; } IV.ret = { card: t.id, single: true }; $('iv').hidden = false; document.body.style.overflow = 'hidden'; ivStart(x => x.id === t.id, fullName(t)); }
+    else if (a === 'edit') openToolWiz({ tool: t });
+    else if (a === 'copy') qmCopy(t.firm || t.makerArt);
+    else if (a === 'open') openDetail(t.id);
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('#qmMenu')) qmClose();
+    if (e.pointerType === 'mouse') return;
+    const [r, t] = qmTool(e.target); if (!t) return;
+    const x = e.clientX, y = e.clientY;
+    clearTimeout(QM.lp && QM.lp.tm);
+    QM.lp = { x, y, r, tm: setTimeout(() => {
+      QM.lp = null; QM.sup = Date.now(); QM.arm = true; r.classList.add('qm-hold');
+      try { navigator.vibrate && navigator.vibrate(12); } catch {}
+      try { getSelection().removeAllRanges(); } catch {}
+      qmOpen(t, x, y);
+    }, 480) };
+  }, true);
+  const qmCancel = () => { if (QM.lp) { clearTimeout(QM.lp.tm); QM.lp = null; } };
+  document.addEventListener('pointermove', e => { if (QM.lp && Math.hypot(e.clientX - QM.lp.x, e.clientY - QM.lp.y) > 10) qmCancel(); }, true);
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { qmCancel(); if (QM.arm) { QM.arm = false; QM.sup = Date.now(); } }, true));
+  addEventListener('scroll', () => { qmCancel(); if (Date.now() - QM.sup > 400) qmClose(); }, { passive: true });
+  addEventListener('resize', qmClose);
+  document.addEventListener('click', e => { if (Date.now() - QM.sup < 500) { e.preventDefault(); e.stopPropagation(); } }, true);   // Loslassen nach langem Drücken löst nichts aus
+  document.addEventListener('contextmenu', e => {
+    const [r, t] = qmTool(e.target); if (!t) return;
+    e.preventDefault();
+    if (!$('qmMenu').hidden && QM.id === t.id) return;
+    r.classList.add('qm-hold'); qmOpen(t, e.clientX, e.clientY);
+  });
+  document.addEventListener('keydown', e => {
+    const M = $('qmMenu'); if (M.hidden) return;
+    if (e.key === 'Escape') { e.stopPropagation(); qmClose(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const B = [...M.querySelectorAll('button')], i = B.indexOf(document.activeElement); B[(i + (e.key === 'ArrowDown' ? 1 : B.length - 1)) % B.length]?.focus(); }
+  }, true);
 
 
   // ---------- Bereiche (Kategorien) der Bibliothek ----------
@@ -5250,15 +5353,30 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
     TW.step = opts.retype ? 0 : opts.tool || opts.type ? 1 : 0;
     TW.auto = TW.t.type ? (profileOf(TW.t.type).auto ? (!TW.t.name || TW.t.name === autoBase(TW.t)) : false) : true;
     TW._ls = -1;
+    TW.sy = window.scrollY;
     $('twiz').hidden = false; document.body.style.overflow = 'hidden';
     renderTW();
+    TW.snap = twSnap();
   }
+  const twSnap = () => JSON.stringify(TW.t);
+  const twDirty = () => !$('twiz').hidden && TW.snap != null && twSnap() !== TW.snap;
+  function twTryClose() {   // nicht gespeicherte Änderungen nicht einfach verwerfen
+    if (TW.scanBusy || !twDirty()) { closeToolWiz(); return; }
+    $('unsvX').textContent = TW.editId ? `${fullName(TW.t) || 'Karte'} wurde geändert.` : 'Die neue Karte ist noch nicht gespeichert.';
+    $('unsv').hidden = false;
+  }
+  $('unsvGo').onclick = () => { $('unsv').hidden = true; };
+  $('unsvDrop').onclick = () => { $('unsv').hidden = true; closeToolWiz(); toast('Änderungen verworfen'); };
+  $('unsvSave').onclick = () => { $('unsv').hidden = true; if (twValidate()) twSave(false); };
+  $('unsv').addEventListener('click', e => { if (e.target === $('unsv')) $('unsv').hidden = true; });
+  addEventListener('beforeunload', e => { if (twDirty()) { e.preventDefault(); e.returnValue = ''; } });
   function closeToolWiz() {
-    $('twiz').hidden = true;
+    $('twiz').hidden = true; TW.snap = null;
+    if (TW.sy != null) { const y = TW.sy; TW.sy = null; requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 4) scrollNow(y); }); }
     if (TW.backBios) { TW.backBios = false; setTimeout(() => { try { biosRenderFb(); $('biosSheet').hidden = false; } catch {} }, 0); }
     if ($('wiz').hidden && $('bo').hidden && $('mw').hidden) document.body.style.overflow = '';
   }
-  $('twClose').onclick = closeToolWiz;
+  $('twClose').onclick = twTryClose;
 
   function renderTW() {
     const p = TW.t.type ? profileOf(TW.t.type) : null;
@@ -5840,7 +5958,7 @@ ${attrs}
     if (TW.step === 3) { if (twValidate()) twSave(false); return; }
     TW.step++; renderTW();
   };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('twiz').hidden && $('tour').hidden) closeToolWiz(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape' || $('twiz').hidden || !$('tour').hidden) return; if (!$('unsv').hidden) { $('unsv').hidden = true; return; } twTryClose(); });
   $('toolWizStart').onclick = () => openToolWiz();
 
 
@@ -8853,7 +8971,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     } catch { toast('Datei konnte nicht gelesen werden'); }
   }
   function libTabSet(v) { S.libTab = v; try { localStorage.setItem('cititool_lib_tab', v === 'b' || v === 's' ? v : ''); } catch {} }
-  $('libTab').addEventListener('click', e => { const b = e.target.closest('[data-libtab]'); if (!b) return; libTabSet(b.dataset.libtab); if (b.dataset.libtab === 'w') S.libType = S.libType || null; renderLib(); window.scrollTo(0, 0); });
+  $('libTab').addEventListener('click', e => { const b = e.target.closest('[data-libtab]'); if (!b) return; const k0 = vKey('lib'); VSCR[k0] = window.scrollY; libTabSet(b.dataset.libtab); if (b.dataset.libtab === 'w') S.libType = S.libType || null; renderLib(); const k1 = vKey('lib'), y = k1 === k0 ? 0 : VSCR[k1] || 0; scrollNow(y); });
   $('bstQ').addEventListener('input', e => { BST.q = e.target.value.trim(); BST.n = 120; bstRender(); });
   $('bstLoc').addEventListener('change', e => { BST.loc = e.target.value; BST.n = 120; bstSave(); bstRender(); });
   ['bstFS', 'bstAS'].forEach(id => $(id).addEventListener('click', e => {
@@ -12307,7 +12425,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-9';
+  const APP_VER = '2026.12.21-10';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
