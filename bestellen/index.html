@@ -4437,11 +4437,13 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   $('archQ').addEventListener('input', e => { S.archQ = U(e.target.value); renderArch(); });
   function renderArch() {
     let ords = S.orders.slice().sort((a,b) => b.sentAt - a.sentAt);
+    const MB = Object.entries(S.meta.mab || {}).sort((a, b) => b[0].localeCompare(a[0]));
     if (S.archQ) ords = ords.filter(o => match([o.nr, o.to, fmtD(o.sentAt), ...orderItems(o).map(hay)].join(' ').toUpperCase(), S.archQ));
     let lastM = '';
     $('archList').innerHTML = ords.length ? ords.map(o => { const m = new Date(o.sentAt).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
       const h = m !== lastM ? `<div class="sec-h arch-m">${m}<span class="hint" style="margin-left:auto">${ords.filter(x => new Date(x.sentAt).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) === m).length}</span></div>` : ''; lastM = m; return h + orderBlock(o, true); }).join('')
       : `<div class="empty"><b>${S.orders.length ? 'Keine Treffer' : 'Noch keine Bestellungen'}</b>${S.orders.length ? 'Suchbegriff ändern.' : 'Jede gesendete Bestellung landet hier mit Nummer, Datum und Empfänger.'}</div>`;
+    if (MB.length && !S.archQ) $('archList').insertAdjacentHTML('afterbegin', `<div class="sec-h arch-m">Monatsabschluss BIOS<span class="hint" style="margin-left:auto">${MB.length}</span></div><div class="mab-al">${MB.map(([ym, v]) => `<button type="button" class="mab-ar" data-mabo="${ym}"><b>${mabLabel(ym)}</b><small>abgeschlossen ${fmtDs(v.ts)} · ${v.done} eingetragen${v.open ? ` · ${v.open} offen` : ''}</small><span>›</span></button>`).join('')}</div>`);
   }
 
   // ---------- lightbox ----------
@@ -6821,7 +6823,58 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
         <label><span>WANN</span><select data-fbsel="age">${FB_AGE.map(([k, l]) => `<option value="${k}" ${FB.age === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label><span>SORTIERUNG</span><select data-fbsel="sort">${[['nr', 'Nach Nummer'], ['date', 'Älteste zuerst'], ['qty', 'Größte Menge zuerst']].map(([k, l]) => `<option value="${k}" ${FB.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>` : ''}`;
   }
+  // ---------- Monatsabschluss für BIOS (12/2026) ----------
+  const ymOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const mabRange = ym => { const [y, m] = ym.split('-').map(Number); return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()]; };
+  const mabLabel = (ym, short) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('de-DE', short ? { month: 'short' } : { month: 'long', year: 'numeric' }); };
+  const mabShift = (ym, d) => { const [y, m] = ym.split('-').map(Number); return ymOf(new Date(y, m - 1 + d, 1)); };
+  const mabClosed = ym => (S.meta.mab || {})[ym];
+  function mabGroups(ym) {
+    const [a, b] = mabRange(ym), lib = new Map(S.lib.map(t => [t.id, t])), g = new Map();
+    (S.moves || []).filter(m => m.ts >= a && m.ts < b && !(m.kind === 'rueck' && !m.qty)).forEach(m => {
+      const t = lib.get(m.libId), nr = fbKey(t), k = nr || '#' + m.libId;
+      if (!g.has(k)) g.set(k, { k, nr, t, aus: 0, ein: 0, inv: 0, rueck: 0, net: 0, ids: [], open: 0, kinds: new Set() });
+      const e = g.get(k), q = Number(m.qty) || 0;
+      if (m.kind === 'aus') e.aus += q; else if (m.kind === 'ein') e.ein += q; else if (m.kind === 'rueck') e.rueck += q; else e.inv += q;
+      e.net += q; e.ids.push(m.id); if (!m.bios) e.open++; e.kinds.add(m.kind === 'aus' || m.kind === 'rueck' ? 'aus' : m.kind === 'ein' ? 'ein' : 'inv');
+    });
+    return [...g.values()].sort((x, y) => (!x.nr) - (!y.nr) || x.nr.localeCompare(y.nr) || String(x.t ? x.t.name : '').localeCompare(String(y.t ? y.t.name : '')));
+  }
+  function mabDue() {   // letzte 3 Tage des Monats → dieser Monat; bis zum 10. → Vormonat
+    if (!can('adm')) return ''; const d = new Date(), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const ym = d.getDate() <= 10 ? mabShift(ymOf(d), -1) : last - d.getDate() < 3 ? ymOf(d) : ''; if (!ym || mabClosed(ym)) return '';
+    return mabGroups(ym).length ? ym : '';
+  }
+  const MAB_K = [['all', 'Alle'], ['aus', 'Entnahmen'], ['ein', 'Zugänge'], ['inv', 'Inventur'], ['stamm', 'Stammdaten']];
+  function mabRender() {
+    const ym = FB.mab, G = mabGroups(ym), K = FB.mabk || 'all', T = biosOpenTasks(), cl = mabClosed(ym);
+    const openG = G.filter(e => e.open), doneG = G.filter(e => !e.open), cnt = k => k === 'stamm' ? T.length : (k === 'all' ? openG : openG.filter(e => e.kinds.has(k))).length + (k === 'all' ? T.length : 0);
+    const pass = e => K === 'all' || e.kinds.has(K);
+    const row = e => { const t = e.t, parts = [e.aus && `Ausgabe ${fbSign(e.aus)}`, e.rueck && `Rückgabe ${fbSign(e.rueck)}`, e.ein && `Eingang ${fbSign(e.ein)}`, e.inv && `Inventur ${fbSign(e.inv)}`].filter(Boolean).join(' · ');
+      return `<div class="fb-row ${e.open ? '' : 'done'}"><input type="checkbox" class="bi-cb" data-mabc="${esc(e.k)}" ${e.open ? '' : 'checked'} aria-label="in BIOS eingetragen">
+        <div class="fb-m">${e.nr ? `<button type="button" class="fb-nr" data-fbcopy="${e.nr}">${e.nr}</button>` : t && isNeu(t.firm) ? `<span class="fb-no">${esc(String(t.firm).toUpperCase())} · erst in BIOS anlegen</span>` : '<span class="fb-no">ohne Artikelnummer</span>'}
+        <div class="fb-t">${t ? esc(fullName(t)) : 'gelöschtes Werkzeug'}</div><div class="fb-s">${parts}${e.open && e.open < e.ids.length ? ` · ${e.ids.length - e.open} von ${e.ids.length} schon eingetragen` : ''}</div></div>
+        <div class="fb-q"><b class="${e.net < 0 ? 'neg' : e.net > 0 ? 'pos' : ''}">${fbSign(e.net)}</b>${t && hasStock(t) ? `<small>Bestand jetzt ${t.stock}</small>` : ''}</div></div>`; };
+    const list = K === 'stamm' ? '' : `<div class="sec-h">OFFEN · ${openG.filter(pass).length}</div><div class="bi-list">${openG.filter(pass).map(row).join('') || '<div class="fb-empty">Alles für diesen Monat in BIOS eingetragen.</div>'}</div>
+      ${doneG.filter(pass).length ? `<div class="sec-h">EINGETRAGEN · ${doneG.filter(pass).length}</div><div class="bi-list">${doneG.filter(pass).map(row).join('')}</div>` : ''}`;
+    $('biosBody').innerHTML = `<div class="mab-h"><button type="button" class="btn sm" data-fbx="mabx">‹ Für BIOS</button><div class="mab-m"><button type="button" class="mab-a" data-fbx="mabp" aria-label="Vormonat">‹</button><b>${mabLabel(ym)}</b><button type="button" class="mab-a" data-fbx="mabn" aria-label="Nächster Monat" ${ym >= ymOf(new Date()) ? 'disabled' : ''}>›</button></div></div>
+      <div class="mab-st ${cl ? 'ok' : openG.length ? 'w' : 'ok'}">${cl ? `✓ Abgeschlossen am ${fmtDs(cl.ts)}${openG.length ? ` · ${openG.length} noch offen` : ''}` : openG.length ? `${openG.length} Artikel offen · ${doneG.length} eingetragen` : G.length ? `Alle ${G.length} Artikel eingetragen · bereit zum Abschließen` : 'Keine Buchungen in diesem Monat'}</div>
+      <div class="fb-chips mab-k">${MAB_K.map(([k, l]) => `<button type="button" data-mabk="${k}" aria-pressed="${K === k}">${l} <b>${cnt(k)}</b></button>`).join('')}</div>
+      ${list}${K === 'stamm' || K === 'all' ? (T.length ? fbNeuHTML() + fbTaskHTML() : K === 'stamm' ? '<div class="fb-empty">Keine Stammdaten offen.</div>' : '') : ''}
+      <div class="fb-hint">Entnahmen sind pro Artikel für den Monat zusammengezählt: 1 Zeile = 1 Buchung in BIOS. Stammdaten gelten unabhängig vom Monat.</div>
+      <div class="fb-foot"><span class="fb-fc"><b>${openG.length}</b> offen</span><button type="button" class="btn" data-fbx="mabprint">Liste drucken</button>${openG.length ? '<button type="button" class="btn" data-fbx="maball">Alle als erledigt</button>' : ''}<button type="button" class="btn primary" data-fbx="mabclose">${cl ? 'Erneut abschließen' : 'Monat abschließen'}</button></div>`;
+    biosBtnSync();
+  }
+  function mabPrint() {
+    const ym = FB.mab, K = FB.mabk || 'all', G = mabGroups(ym).filter(e => e.open && (K === 'all' || K === 'stamm' || e.kinds.has(K)));
+    const n = v => v ? fbSign(v) : '';
+    const rows = G.map(e => `<tr><td class="n">☐</td><td class="nw">${e.nr || '–'}</td><td class="w">${esc(e.t ? fullName(e.t) : '–')}</td><td class="n">${n(e.aus + e.rueck)}</td><td class="n">${n(e.ein)}</td><td class="n">${n(e.inv)}</td><td class="n"><b>${fbSign(e.net)}</b></td></tr>`).join('') || '<tr><td colspan="7">Alles eingetragen.</td></tr>';
+    rpPrint({ title: 'Monatsabschluss ' + mabLabel(ym), html: cabPgHTML('MONATSABSCHLUSS ' + U(mabLabel(ym)), 'FÜR BIOS · PRO ARTIKEL ZUSAMMENGEZÄHLT · EINTRAGEN UND ABHAKEN', [[G.length, 'OFFEN'], [G.reduce((a, e) => a - Math.min(0, e.aus + e.rueck), 0), 'STÜCK AUSGABE'], [G.reduce((a, e) => a + Math.max(0, e.ein), 0), 'STÜCK EINGANG']], '<th class="n">OK</th><th>ARTIKEL-NR.</th><th>BEZEICHNUNG</th><th class="n">AUSG.</th><th class="n">EING.</th><th class="n">INV.</th><th class="n">NETTO</th>', rows, 7, ['EINGETRAGEN VON', 'DATUM']) });
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-mabo]'); if (b) mabOpen(b.dataset.mabo); });
+  function mabOpen(ym) { FB.mab = ym || mabDue() || mabShift(ymOf(new Date()), new Date().getDate() <= 10 ? -1 : 0); FB.mabk = 'all'; mabRender(); $('biosSheet').hidden = false; }
   function biosRenderFb() {
+    if (FB.mab) { mabRender(); return; }
     const all = fbGroups(true), today = new Date().toDateString(), open = fbBu(all), F = FB.f; FB.candN = 0;
     const done = fbGroups(false).filter(e => new Date(e.at).toDateString() === today && fbQOk(e.t));
     const fl = FB.f !== 'all' || FB.kind || FB.age || FB.q;
@@ -6829,6 +6882,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     const fae = document.activeElement && document.activeElement.id === 'fbQ' ? document.activeElement.selectionStart : null;
     $('biosBody').innerHTML = `
       ${fbFilterHTML(all)}
+      ${F === 'all' && can('adm') ? (m => `<button type="button" class="fb-cmpl mab-l${m ? ' w' : ''}" data-fbx="mab"><b>Monatsabschluss${m ? ' ' + mabLabel(m) : ''}</b><small>${m ? 'fällig · ' : ''}Monat zusammengefasst · drucken · abhaken · abschließen</small><span>›</span></button>`)(mabDue()) : ''}
       ${show.neu ? fbNeuHTML() : ''}${show.stamm ? fbTaskHTML() : ''}${show.inc ? fbIncHTML() : ''}
       ${show.bu ? `<div class="sec-h">BUCHUNGEN OFFEN · ${open.length}${fl && open.length !== all.length ? ` von ${all.length}` : ''}</div>
       <div class="bi-list">${open.map(e => fbRow(e, true)).join('') || `<div class="fb-empty">${all.length ? 'Nichts für diesen Filter.' : 'Alles in BIOS eingetragen.'}</div>`}</div>` : ''}
@@ -6843,6 +6897,13 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   }
   if (!document.getElementById('fbCss')) document.head.insertAdjacentHTML('beforeend', `<style id="fbCss">
     #biosBody{gap:10px!important}
+    .mab-h{display:flex;align-items:center;gap:10px;justify-content:space-between}.mab-m{display:flex;align-items:center;gap:6px}.mab-m b{font:700 17px var(--f-head);min-width:130px;text-align:center}
+    .mab-a{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;cursor:pointer;color:var(--fg)}.mab-a:disabled{opacity:.35;cursor:default}
+    .mab-st{padding:10px 12px;border-radius:12px;font-weight:600;font-size:14px;background:var(--soft,#eef0f2)}.mab-st.w{background:#FFEDE5;color:#8A2A00}.mab-st.ok{background:#EAF3DE;color:#27500A}
+    .mab-k{display:flex;gap:6px;flex-wrap:wrap}.mab-k button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:7px 12px;font:600 13px var(--f-head);cursor:pointer}.mab-k button b{font-family:var(--f-mono,monospace);margin-left:4px;opacity:.7}
+    .mab-k button[aria-pressed="true"]{background:var(--ink,#111);border-color:var(--ink,#111);color:#fff}.mab-k button[aria-pressed="true"] b{opacity:1}
+    .fb-cmpl.mab-l.w{border-style:solid;border-color:var(--accent,#FF4D00)}.fb-cmpl.mab-l.w small{color:#8A2A00}
+    .mab-al{display:grid;gap:6px;margin-bottom:14px}.mab-ar{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;text-align:left;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer}.mab-ar small{grid-column:1;color:var(--muted);font-size:12px}.mab-ar span{grid-row:1/3;grid-column:2;color:var(--muted);font-size:20px}
     .fb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
     .fb-tile{display:grid;gap:2px;align-content:start;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;min-width:0}
     .fb-tile b{font:700 20px var(--f-mono,monospace);line-height:1.1}.fb-tile span{font-size:11.5px;font-weight:600;line-height:1.2;color:var(--muted)}
@@ -6984,7 +7045,17 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       if (fbNrSet(t, v)) { biosRenderFb(); render(); } return; }
     const fc = e.target.closest('[data-fbcard]');
     if (fc) { $('biosSheet').hidden = true; setView('lib'); openDetail(fc.dataset.fbcard); return; }
+    const mk = e.target.closest('[data-mabk]'); if (mk) { FB.mabk = mk.dataset.mabk; mabRender(); return; }
     const x = e.target.closest('[data-fbx]'); if (!x) return;
+    if (x.dataset.fbx === 'mab') { mabOpen(); return; }
+    if (x.dataset.fbx === 'mabx') { FB.mab = null; biosRenderFb(); return; }
+    if (x.dataset.fbx === 'mabp' || x.dataset.fbx === 'mabn') { FB.mab = mabShift(FB.mab, x.dataset.fbx === 'mabp' ? -1 : 1); mabRender(); return; }
+    if (x.dataset.fbx === 'mabprint') { mabPrint(); return; }
+    if (x.dataset.fbx === 'maball') { const G = mabGroups(FB.mab).filter(g => g.open && ((FB.mabk || 'all') === 'all' || g.kinds.has(FB.mabk))); if (!G.length || !confirm(`${G.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return;
+      const now = Date.now(), ids = new Set(G.flatMap(g => g.ids)); (S.moves || []).forEach(m => { if (ids.has(m.id) && !m.bios) m.bios = now; }); save(); mabRender(); render(); toast(`${G.length} abgehakt`); return; }
+    if (x.dataset.fbx === 'mabclose') { const G = mabGroups(FB.mab), op = G.filter(g => g.open).length;
+      if (op && !confirm(`${op} Artikel sind noch nicht eingetragen. Sie bleiben unter „Für BIOS“ offen. Monat trotzdem abschließen?`)) return;
+      (S.meta.mab ||= {})[FB.mab] = { ts: Date.now(), done: G.length - op, open: op }; save(); mabRender(); render(); toast(`✓ ${mabLabel(FB.mab)} abgeschlossen`); return; }
     if (x.dataset.fbx === 'all') {
       const open = fbBu(fbGroups(true)); if (!open.length) return; if (!confirm(`${open.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return;
       const now = Date.now(), ids = new Set(open.flatMap(g => g.ids)); (S.moves || []).forEach(m => { if (ids.has(m.id)) m.bios = now; });
@@ -7016,6 +7087,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (e.target.dataset.cmpcol) { FB.cmp[e.target.dataset.cmpcol] = e.target.value; biosRenderFb(); return; }
     if (e.target.dataset.fbsel) { FB[e.target.dataset.fbsel] = e.target.value; fbSaveF(); biosRenderFb(); return; }
     if (e.target.dataset.fbt) { evDone()[e.target.dataset.fbt] = e.target.checked ? Date.now() : -Date.now(); save(); biosRenderFb(); return; }
+    if (e.target.dataset.mabc) { const g = mabGroups(FB.mab).find(x => x.k === e.target.dataset.mabc); if (g) { const now = Date.now(), ids = new Set(g.ids); S.moves.forEach(m => { if (!ids.has(m.id)) return; if (e.target.checked) { if (!m.bios) m.bios = now; } else { delete m.bios; delete m.biosAuto; } }); }
+      save(); mabRender(); render(); return; }
     const k = e.target.dataset.fb; if (!k) return;
     if (e.target.checked) { const g = fbGroups(true).find(x => x.k === k); if (g) { const now = Date.now(), ids = new Set(g.ids); S.moves.forEach(m => { if (ids.has(m.id)) m.bios = now; }); } }
     else { const g = fbGroups(false).find(x => x.k === k); if (g) { const ids = new Set(g.ids); S.moves.forEach(m => { if (ids.has(m.id)) { delete m.bios; delete m.biosAuto; } }); } }
@@ -8908,6 +8981,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (can('adm')) { const L = S.lib.filter(t => isIncomplete(t) && !t.stNew); if (L.length) B.push(['data-home="libinc"', 'Lücken', L.length, 'name', 0]); }
     if (can('adm') && CAT.rows.length) { const d = days(Math.max(CAT.ts || 0, CAT.sts || 0)); if (d >= 7) B.push(['data-home="catold"', 'BIOS-Katalog', d + ' T', 'list', 0]); }
     if (can('ein') || can('adm')) { const n = einlList().length; if (n) B.push(['data-home="einl"', 'Einlagern', n, 'down', days(einlOldest()) >= 2 ? 1 : 0]); }
+    { const ym = mabDue(); if (ym) B.push(['data-home="mab"', 'Monatsabschluss', mabLabel(ym, true), 'list', mabGroups(ym).some(g => g.open) ? 1 : 0]); }
     if (backupDue()) B.push(['data-home="backup"', 'Backup', '!', 'down', 0]);
     if (WS_ON && tgDue()) B.push(['data-home="tg"', 'Tagesbericht', '1', 'print', 0]);
     // Nächster Schritt: das Dringendste
@@ -9008,7 +9082,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (a === 'einl') { S.libTab = 's'; setView('lib'); setTimeout(() => cabEinlSheet(), 80); return; }
     if (a === 'tdmore') { TD.more = !TD.more; renderHome(); return; }
     if (a === 'pftog') { lsSet('cititool_td_pf', lsGet('cititool_td_pf') === '1' ? '' : '1'); renderHome(); return; }
-    if (a === 'bios') { biosRenderFb(); $('biosSheet').hidden = false; return; }
+    if (a === 'bios') { FB.mab = null; biosRenderFb(); $('biosSheet').hidden = false; return; }
+    if (a === 'mab') { mabOpen(); return; }
     if (a === 'backup') { $('exportBtn').click(); return; }
     if (a === 'stnew') { S.libTab = 'w'; S.libType = ''; S.libQ = ''; setView('lib'); setTimeout(() => { const el = $('stnSec'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); return; }
     if (a === 'rcall') { rcAll = !rcAll; try { localStorage.setItem('cititool_rc_all', rcAll ? '1' : ''); } catch {} render(); return; }
@@ -9082,6 +9157,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (can('rep')) { const bd = bdayList(); if (bd.length) L.push({ id: 'bday', g: 'b', k: 'warn', i: 'list', t: 'Heute Bestelltag', s: [...new Set(bd.map(x => x.k))].slice(0, 3).join(' · '), ft: [['Ansehen', 'data-home="bday"', 1]] }); }
     if (can('adm')) {
       let bios = 0; const g = {}; probOpenList().forEach(p => { if (/^b/.test(p.kind)) { bios++; return; } if (p.kind === 'low' || p.kind === 'leer') return; const l = ({ problem: 'gemeldet', minus: 'Bestand', viel: 'Entnahme', undo: 'Entnahme', noname: 'ohne Namen', unknown: 'Codes' })[p.kind] || 'sonstige'; g[l] = (g[l] || 0) + 1; });
+      { const ym = mabDue(); if (ym) { const op = mabGroups(ym).filter(g => g.open).length; L.push({ id: 'mab', g: 'o', k: op ? 'warn' : '', i: 'list', t: 'Monatsabschluss ' + mabLabel(ym), s: op ? op + ' Artikel noch nicht in BIOS' : 'alles eingetragen · nur noch abschließen', hint: 'Liste drucken, in BIOS eintragen, abschließen', ft: [['Öffnen', 'data-home="mab"', 1]] }); } }
       if (bios) L.push({ id: 'bios', g: 'o', k: 'warn', i: 'list', t: bios + ' für BIOS', s: 'Buchungen · Artikel · Lagerorte', hint: 'In BIOS eintragen und abhaken', ft: [['BIOS öffnen', 'data-home="bios"', 1]] });
       const sn = stNewList(); if (sn.length) L.push({ id: 'stnew', g: 'o', k: 'warn', i: 'grid', t: sn.length === 1 ? 'Neue Karte von der Station' : sn.length + ' neue Karten von der Station', s: 'Lagerort, Bestand und Min ergänzen', list: sn.slice(0, 8).map(t => `<div class="tp-it"><span class="nm">${esc(fullName(t))}</span></div>`).join(''), ft: [['Ergänzen', 'data-home="stnew"', 1]] });
       const n = Object.values(g).reduce((a, b) => a + b, 0); if (n) L.push({ id: 'prob', g: 'o', k: 'warn', i: 'name', t: n === 1 ? 'Auffälligkeit' : n + ' Auffälligkeiten', s: Object.entries(g).sort((a, b) => b[1] - a[1]).map(([l, c]) => `${c}× ${l}`).join(' · ') + ' · 7 Tage', ft: [['Ansehen', 'data-td="prob"', 1]] });
@@ -12076,7 +12152,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-1';
+  const APP_VER = '2026.12.21-2';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
