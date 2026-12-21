@@ -3048,6 +3048,8 @@ body.cb-dragging{cursor:grabbing}body.cb-dragging *{cursor:grabbing!important}
         <button type="button" class="btn" id="exportBtn">Backup speichern</button>
         <button type="button" class="btn" id="importBtn">Backup laden</button>
         <input type="file" id="importFile" accept="application/json,.json" hidden></div>
+          <div class="sec-h" style="margin-top:6px">SICHERUNGEN</div><span class="hint">Automatisch jeden Tag und vor großen Änderungen · 7 Tage · nur auf diesem Gerät</span><div class="row" style="gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" data-snap="open">↺ Wiederherstellen …</button></div>
           <div class="sec-h" style="margin-top:6px">EXCEL</div><div class="row" style="gap:8px;flex-wrap:wrap">
         <button type="button" class="btn" id="xlsOut">Excel ↓ Export</button>
         <button type="button" class="btn" id="xlsIn">Excel ↑ Import</button>
@@ -3543,11 +3545,38 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
   }
   const cartItems = () => S.items.filter(i => i.status === 'bedarf').sort((a,b) => a.createdAt - b.createdAt);
 
-  const hay = t => [t.name, String(t.name || '').replace(/\s+/g, ''), fullName(t), t.type, ...specs(t), ...SPEC_KEYS.map(k => t[k]), ...Object.values(t.attrs || {}).flat(), ...(t.uses || []).flatMap(u => [u.wst, u.text]), t.firm, t.maker, t.makerArt, t.mach, t.note, t.dwg].join(' ').toUpperCase().replace(/,/g,'.');
+  const hay = t => [t.name, String(t.name || '').replace(/\s+/g, ''), fullName(t), t.type, ...specs(t), ...SPEC_KEYS.map(k => t[k]), ...Object.values(t.attrs || {}).flat(), ...(t.uses || []).flatMap(u => [u.wst, u.text]), t.firm, t.maker, t.makerArt, t.mach, t.note, t.dwg, t.loc, ...(t.codes || [])].join(' ').toUpperCase().replace(/,/g,'.');
   // Suche: Wort direkt ODER ohne Leerzeichen/Bindestriche/Punkte (z. B. „M662BCR20L26RVBX“ findet „M662BCR20L26R VBX“)
   const qCmp = s => String(s).replace(/[\s\-.\/_]/g, '');
-  const qHit = (h, w, c) => { w = w.replace(/,/g, '.'); if (h.includes(w)) return true; const wc = qCmp(w); return wc.length >= 4 && (c.v ??= qCmp(h)).includes(wc); };
+  // Suche 12/2026: Ø = D = DM, eine Tippfehler-Stelle (nur wenn exakt nichts passt), beste Treffer zuerst, „Meinten Sie …?“
+  const qNz = x => String(x).toUpperCase().replace(/[ØΦ⌀∅]/g, 'D').replace(/\bDM(?=\d)/g, 'D').replace(/,/g, '.');
+  const qHit = (h, w, c) => { h = c.h ??= qNz(h); w = qNz(w); if (h.includes(w)) return true; const wc = qCmp(w); return wc.length >= 4 && (c.v ??= qCmp(h)).includes(wc); };
   const match = (h, q) => { const c = {}; return q.split(/\s+/).filter(Boolean).every(w => qHit(h, w, c)); };
+  const qOsa1 = (a, b) => { if (a === b) return true; const la = a.length, lb = b.length; if (Math.abs(la - lb) > 1) return false; let i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+    if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1); };
+  const qToks = (h, c) => c.tk ??= [...new Set(qNz(h).split(/\s+/).map(qCmp).filter(x => x.length >= 4))];
+  const qFz = (h, w, c) => { if (qHit(h, w, c)) return true; const wc = qCmp(qNz(w)); if (wc.length < 5) return false;
+    for (const t of qToks(h, c)) { if (qOsa1(t, wc)) return true; if (t.length > wc.length) for (let L = wc.length - 1; L <= wc.length + 1; L++) for (let i = 0; i + L <= t.length; i++) if (qOsa1(t.substr(i, L), wc)) return true; }
+    return false; };
+  const matchF = (h, q) => { const c = {}; return q.split(/\s+/).filter(Boolean).every(w => qFz(h, w, c)); };
+  function qRank(L, q) { const qc = qCmp(qNz(q)), qd = String(q).replace(/\D/g, '');
+    const sc = t => { if (!t) return 9; const f = String(t.firm || '').replace(/\D/g, ''); if ((qd.length >= 6 && f === qd) || (t.makerArt && qCmp(qNz(t.makerArt)) === qc)) return 0;
+      const n = qCmp(qNz(t.name || '')); if (n.startsWith(qc)) return 1; if (qCmp(qNz(fullName(t))).startsWith(qc)) return 2; return 3; };
+    return L.map(t => [sc(t), t]).sort((a, b) => a[0] - b[0] || String(a[1].name || '').localeCompare(String(b[1].name || ''))).map(x => x[1]); }
+  function qFind(L, q, ok) {   // exakt, sonst mit einem Tippfehler; immer nach Güte sortiert
+    q = String(q || '').trim(); if (!q) return L.filter(t => !ok || ok(t)); const f = t => !ok || ok(t);
+    let H = L.filter(t => f(t) && match(hay(t), q)); if (!H.length) { H = L.filter(t => f(t) && matchF(hay(t), q)); H.fuzzy = H.length > 0; }
+    const R2 = qRank(H, q); R2.fuzzy = H.fuzzy; return R2; }
+  const qLev = (a, b) => { const m = a.length, n = b.length; if (!m || !n) return m + n; let p = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; };
+  function qNear(q, n = 3) {   // „Meinten Sie …?“
+    const ws = qNz(q).split(/\s+/).map(qCmp).filter(w => w.length >= 3); if (!ws.length) return [];
+    return S.lib.filter(t => !t.stPending).map(t => { const c = {}, tk = qToks(hay(t), c); let d = 0; for (const w of ws) { let b = 99; for (const k of tk) { b = Math.min(b, qLev(w, k.length > w.length + 2 ? k.slice(0, w.length + 1) : k)); if (!b) break; } d += b; } return [d, t]; })
+      .filter(x => x[0] <= Math.max(2, ws.length * 2)).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]); }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-qnear]'); if (!b) return; const t = S.lib.find(x => x.id === b.dataset.id); if (!t) return;
+    if (b.dataset.qnear === 'pick') { S.pickQ = U(shortName(t) || t.name); $('pickQ').value = S.pickQ; S.pickOpen = null; renderPick(); } else if (b.dataset.qnear === 'lib') openDetail(t.id); });
+  const qNearHTML = (q, attr) => { const N = qNear(q); return N.length ? `<div class="q-near"><span>Meinten Sie:</span>${N.map(t => `<button type="button" class="q-ns" ${attr(t)}>${esc(shortName(t) || fullName(t))}</button>`).join('')}</div>` : ''; };
   const stats = libId => { const its = S.items.filter(i => i.libId === libId); return { count: its.length, last: Math.max(0, ...its.map(i => i.createdAt || 0)), inCart: its.some(i => i.status === 'bedarf'), waiting: its.some(i => i.status === 'gesendet') }; };
 
   function renderPick() {
@@ -3555,8 +3584,8 @@ window.addEventListener('load',ctFit);window.addEventListener('resize',ctFit);se
     if (!S.lib.length) { R.innerHTML = `<div class="empty"><b>Bibliothek ist leer</b>Mit „+ Neues Werkzeug“ das erste anlegen. Danach reicht hier ein Suchwort.</div>`; return; }
     let groups;
     if (q) {
-      const hits = S.lib.filter(t => match(hay(t), q));
-      if (!hits.length) { R.innerHTML = `<div class="empty"><b>Nichts gefunden</b><button type="button" class="link" data-pick="new">„${esc(q)}“ als neues Werkzeug anlegen</button></div>`; return; }
+      const hits = qFind(S.lib, q);
+      if (!hits.length) { R.innerHTML = `<div class="empty"><b>Nichts gefunden</b>${qNearHTML(q, t => `data-qnear="pick" data-id="${t.id}"`)}<button type="button" class="link" data-pick="new">„${esc(q)}“ als neues Werkzeug anlegen</button></div>`; return; }
       groups = [['', hits]];
     } else if (S.pickOpen && S.lib.some(t => t.id === S.pickOpen)) {
       groups = [['', S.lib.filter(t => t.id === S.pickOpen)]];
@@ -4160,13 +4189,13 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
       $('libF').innerHTML = S.libQ ? '' : libFiltHTML();
       if (S.libF && !S.libQ) { $('libCats').innerHTML = libFlatHTML(); return; }
       if (S.libQ) {
-        const hits = S.lib.filter(t => match(hay(t), S.libQ));
+        const hits = qFind(S.lib, S.libQ);
         const by = {}; hits.forEach(t => (by[t.type || 'SONSTIGES'] ||= []).push(t));
         const ch = catSearch(S.libQ, 25);
         const catHTML = ch.length ? `<div class="cat-grp">BIOS-KATALOG · ${ch.length}${ch.length >= 25 ? '+' : ''} · NOCH NICHT IN DER BIBLIOTHEK</div>` + ch.map(r => { const p = catParsed(r); return `<button type="button" class="cat-row" data-lt="cat" data-f="${r.a}"><b>${esc(fullName(p.t))}</b><small><span class="mono">${r.a}</span> · ${esc((r.b || []).slice(0, 2).join(' · '))}</small>${can('adm') ? '<em>ÜBERNEHMEN →</em>' : ''}</button>`; }).join('') : '';
         $('libCats').innerHTML = (hits.length
           ? allTypes().filter(ty => by[ty]).map(ty => `<div class="lib-grp"><span class="gi">${typeIcon(ty)}</span>${esc(ty)} · ${by[ty].length}</div>` + by[ty].map(t => libRowHTML(t, false)).join('')).join('')
-          : `<div class="empty"><b>Keine Treffer${ch.length ? ' in der Bibliothek' : ''}</b><button type="button" class="link" data-lt="newq">„${esc(S.libQ)}“ als neues Werkzeug anlegen</button></div>`) + catHTML;
+          : `<div class="empty"><b>Keine Treffer${ch.length ? ' in der Bibliothek' : ''}</b>${qNearHTML(S.libQ, t => `data-qnear="lib" data-id="${t.id}"`)}<button type="button" class="link" data-lt="newq">„${esc(S.libQ)}“ als neues Werkzeug anlegen</button></div>`) + catHTML;
         return;
       }
       const zeroN = catList().reduce((a, c) => a + c.types.filter(ty => !toolsOf(ty).length && !SEED_SP.includes(ty)).length, 0), showZ = S.libZero || S.libEdit;
@@ -4194,7 +4223,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
     $('ltFilters').innerHTML = vals.length > 1 ? vals.map(v => `<button type="button" data-lt="filter" data-v="${esc(v)}" aria-pressed="${S.ltFilter.includes(v)}">${esc(v)}</button>`).join('') : '';
     $('ltSort').querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === (S.ltSort || 'size'))));
     let rows = all.slice();
-    if (S.ltQ) rows = rows.filter(t => match(hay(t), S.ltQ));
+    if (S.ltQ) rows = qFind(rows, S.ltQ);
     if (S.ltFilter.length) rows = rows.filter(t => { const v = Object.values(t.attrs || {}).flat(); return S.ltFilter.every(f => v.includes(f)); });
     const num0 = x => parseFloat(String(x || '').replace(',', '.')) || 0;
     const sorters = {
@@ -4487,7 +4516,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   };
   $('importBtn').onclick = () => $('importFile').click();
   $('importFile').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; snapTake('vor „Backup laden“');
     try {
       const data = JSON.parse(await f.text());
       const merge = (arr, inc, ok) => { const m = new Map(arr.map(x => [x.id, x])); let n = 0; (inc || []).forEach(x => { if (x && x.id && ok(x)) { if (!m.has(x.id)) n++; m.set(x.id, x); } }); return [[...m.values()], n]; };
@@ -4596,7 +4625,7 @@ window.addEventListener('resize',fit);window.addEventListener('load',fit);fit();
   function wzRenderList() {
     const L = $('wzList'); if (!L) return;
     let rows = S.lib.slice();
-    if (W.q) rows = rows.filter(t => match(hay(t), W.q));
+    if (W.q) rows = qFind(rows, W.q);
     else rows.sort((a,b) => stats(b.id).last - stats(a.id).last || (a.type||'').localeCompare(b.type||'') || a.name.localeCompare(b.name));
     if (!S.lib.length) { L.innerHTML = `<div class="empty"><b>Bibliothek ist leer</b>Oben „+ Neues Werkzeug anlegen“ tippen.</div>`; return; }
     if (!rows.length) { L.innerHTML = `<div class="empty"><b>Nichts gefunden</b><button type="button" class="link" data-wz="newopen">„${esc(W.q)}“ neu anlegen</button></div>`; return; }
@@ -6087,7 +6116,7 @@ ${attrs}
   const norm = h => String(h).toLowerCase().replace(/[^a-z0-9äöüø]/g, '');
   let IMP = null;
   $('xlsIn').onclick = () => $('xlsFile').click();
-  $('xlsFile').onchange = async e => {
+  $('xlsFile').onchange = async e => { try { snapTake('vor Excel-Import'); } catch {}
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     let X; try { X = await loadXLSX(); } catch { toast('Excel braucht Internet (einmalig)'); return; }
     try {
@@ -6956,6 +6985,12 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   }
   if (!document.getElementById('fbCss')) document.head.insertAdjacentHTML('beforeend', `<style id="fbCss">
     #biosBody{gap:10px!important}
+    .q-near{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:10px 0 4px}.q-near span{font-size:12px;color:var(--muted);width:100%;text-transform:none}
+    .q-ns{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:7px 12px;font:600 13px var(--f-head);cursor:pointer}
+    .sn-l{display:grid;gap:6px;max-height:56vh;overflow:auto}.sn-i{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+    .sn-i b{display:block;font-size:14px}.sn-i small{display:block;font-size:12px;color:var(--muted);text-transform:none}.sn-c{color:var(--muted);font-size:20px}
+    .sn-p{font:600 11px var(--f-head);padding:3px 8px;border-radius:8px;background:var(--soft,#eef0f2);white-space:nowrap}.sn-p.w{background:#FFEDE5;color:#8A2A00}.sn-p.u{background:#EAF3DE;color:#27500A}
+    .sn-r{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px}
     .bc-top{display:flex;gap:8px;flex-wrap:wrap}.bc-top .btn{flex:1 1 160px}
     .bc{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;display:grid;gap:6px}.bc.big{border:2px solid var(--ink,#111);padding:16px}
     .bc-l2{gap:8px!important}.bc-h{display:flex;align-items:center;gap:10px}.bc-n{margin-left:auto;font:600 11px var(--f-mono,monospace);color:var(--muted)}
@@ -7128,13 +7163,13 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
     if (x.dataset.fbx === 'mabx') { FB.mab = null; biosRenderFb(); return; }
     if (x.dataset.fbx === 'mabp' || x.dataset.fbx === 'mabn') { FB.mab = mabShift(FB.mab, x.dataset.fbx === 'mabp' ? -1 : 1); mabRender(); return; }
     if (x.dataset.fbx === 'mabprint') { mabPrint(); return; }
-    if (x.dataset.fbx === 'maball') { const G = mabGroups(FB.mab).filter(g => g.open && ((FB.mabk || 'all') === 'all' || g.kinds.has(FB.mabk))); if (!G.length || !confirm(`${G.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return;
+    if (x.dataset.fbx === 'maball') { const G = mabGroups(FB.mab).filter(g => g.open && ((FB.mabk || 'all') === 'all' || g.kinds.has(FB.mabk))); if (!G.length || !confirm(`${G.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return; snapTake('vor „Alle als erledigt“ (Monatsabschluss)');
       const now = Date.now(), ids = new Set(G.flatMap(g => g.ids)); (S.moves || []).forEach(m => { if (ids.has(m.id) && !m.bios) m.bios = now; }); save(); mabRender(); render(); toast(`${G.length} abgehakt`); return; }
     if (x.dataset.fbx === 'mabclose') { const G = mabGroups(FB.mab), op = G.filter(g => g.open).length;
       if (op && !confirm(`${op} Artikel sind noch nicht eingetragen. Sie bleiben unter „Für BIOS“ offen. Monat trotzdem abschließen?`)) return;
       (S.meta.mab ||= {})[FB.mab] = { ts: Date.now(), done: G.length - op, open: op }; save(); mabRender(); render(); toast(`✓ ${mabLabel(FB.mab)} abgeschlossen`); return; }
     if (x.dataset.fbx === 'all') {
-      const open = fbBu(fbGroups(true)); if (!open.length) return; if (!confirm(`${open.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return;
+      const open = fbBu(fbGroups(true)); if (!open.length) return; if (!confirm(`${open.length} Artikel als „in BIOS eingetragen“ abhaken?`)) return; snapTake('vor „Alle abhaken“ (Für BIOS)');
       const now = Date.now(), ids = new Set(open.flatMap(g => g.ids)); (S.moves || []).forEach(m => { if (ids.has(m.id)) m.bios = now; });
       save(); biosRenderFb(); toast(`${open.length} abgehakt`);
     } else if (x.dataset.fbx === 'fopen') { FB.fopen = !FB.fopen; biosRenderFb();
@@ -7526,8 +7561,8 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
   function cabFrontHTML() {
     const D = cabList(), cells = cabCells(), adm = can('adm');
     if (!D.length) return cabSwHTML() + `<div class="cb-empty"><b>Noch kein Schrank eingerichtet</b><span>Schubladen anlegen wie im echten Schrank – Buchstabe, Name, Raster (Spalten × Reihen). Die Zellen werden zum Lagerort, z. B. A-2-3.</span>${adm ? `<button type="button" class="btn primary" data-cb="new:">+ Erste Schublade anlegen</button><button type="button" class="btn" data-cb="demo:">Vorschlag: 5 Schubladen anlegen</button>` : '<span>Einrichten kann nur der Admin.</span>'}</div>`;
-    const fq = U(CB.fq || '').trim(), hits = fq ? S.lib.filter(t => !t.stPending && cabRe.test(U(t.loc || '').trim()) && match(hay(t), fq)).slice(0, 30) : [];
-    const hitD = {}; if (fq) S.lib.forEach(t => { if (t.stPending) return; const l = U(t.loc || '').trim(); if (cabRe.test(l) && match(hay(t), fq)) hitD[l[0]] = (hitD[l[0]] || 0) + 1; });
+    const fq = U(CB.fq || '').trim(), hits = fq ? qFind(S.lib, fq, t => !t.stPending && cabRe.test(U(t.loc || '').trim())).slice(0, 30) : [];
+    const hitD = {}; if (fq) S.lib.forEach(t => { if (t.stPending) return; const l = U(t.loc || '').trim(); if (cabRe.test(l) && hits.includes(t)) hitD[l[0]] = (hitD[l[0]] || 0) + 1; });
     const srch = `<div class="cb-fs"><input id="cbF" type="search" placeholder="Wo ist …? Ø7,2 · Art.-Nr. · Name" value="${esc(CB.fq || '')}" autocomplete="off">${fq ? `<span class="cb-fn">${hits.length} Treffer</span>` : ''}<button type="button" class="cb-fsc" data-cb="scanf:" aria-label="QR scannen">${cbIc('qr')}</button></div>
       ${fq ? `<div class="cb-fl">${hits.map(t => { const c = U(t.loc).trim(), d = cabAll().find(x => x.L === c[0]), cab = d && cabCabs().find(x => x.id === d.c);
         return `<button type="button" class="cb-fh" data-cb="go:${c}">${thumb(t.img, 'cb-ic', t)}<span><b>${esc(fullName(t))}</b><small>${esc([cab && cab.name, d ? 'Schublade ' + d.L : '', 'Zelle ' + c].filter(Boolean).join(' · '))}${hasStock(t) ? ' · Bestand ' + t.stock : ''}</small></span><span class="cb-fc">${c} ›</span></button>`; }).join('') || '<div class="hint">Nichts im Schrank gefunden. Ohne Platz? → Bibliothek.</div>'}</div>` : ''}`;
@@ -8603,7 +8638,7 @@ Antworte NUR mit JSON: {"map":{"feld":"Spaltenname"},"typ":"häufigster Werkzeug
       cabSetCur(id); CB.dr = ''; save(); cabRender(); toast(`Schrank K angelegt: Schubladen ${free[0]}–${free[9]}`); return; }
     if (k === 'colcab') { const c = cabCur(); if (!c) return; c.col = c.col === 'blau' ? '' : 'blau'; save(); cabRender(); return; }
     if (k === 'rencab') { const c = cabCur(); if (!c) return; const n = (prompt('Name des Schranks:', c.name) || '').trim(); if (!n) return; c.name = n.slice(0, 30); save(); cabRender(); return; }
-    if (k === 'delcab') { const c = cabCur(); if (!c) return; const D = cabAll().filter(d => d.c === c.id);
+    if (k === 'delcab') { const c = cabCur(); if (!c) return; snapTake('vor „Schrank löschen“'); const D = cabAll().filter(d => d.c === c.id);
       if (!confirm(`Schrank „${c.name}“ mit ${D.length} Schubladen löschen? Karten behalten ihren Lagerort.`)) return;
       S.meta.cab = S.meta.cab.filter(d => d.c !== c.id); S.meta.cabs = S.meta.cabs.filter(x => x.id !== c.id); cabSetCur((S.meta.cabs[0] || {}).id || ''); save(); cabRender(); return; }
     if (k === 'back') { CB.dr = ''; CB.pick = ''; CB.mv = null; CB.cell = ''; cabRender(); return; }
@@ -9894,7 +9929,7 @@ ${labelCSS(o)}
     document.querySelectorAll('[data-am]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.am === AU.mode)));
     // Treffer beim Tippen
     const q = U(AU.q);
-    $('ausHits').innerHTML = q && !AU.unknown ? S.lib.filter(t => U([fullName(t), t.firm, t.makerArt, t.maker, t.loc, ...(t.codes || [])].join(' ')).includes(q)).slice(0, 6).map(t =>
+    $('ausHits').innerHTML = q && !AU.unknown ? qFind(S.lib, q).slice(0, 6).map(t =>
       `<button type="button" class="aus-hit" data-au="pick" data-id="${t.id}">${thumb(t.img, '', t)}<span><b>${esc(fullName(t))}</b><small>${esc(t.firm || t.makerArt || '')}${t.loc ? ' · ⌂ ' + esc(t.loc) : ''}</small></span><span class="st">${hasStock(t) ? t.stock : '–'}</span></button>`).join('') || '<span class="hint">Nichts gefunden – Enter legt den Code als unbekannt an.</span>' : '';
     $('ausCard').innerHTML = ausCardHTML();
     $('ausSer').innerHTML = AU.mode === 'inv' ? '' : `<button type="button" class="ser ${AU.serial ? 'on' : ''}" data-au="serial"><i></i><span><b>Serienscan</b><small>${AU.serial ? 'Jeder Scan kommt in den Korb – am Ende alles auf einmal buchen' : 'Mehrere Werkzeuge nacheinander scannen'}</small></span></button>`;
@@ -9921,7 +9956,7 @@ ${labelCSS(o)}
     if (AU.filt === 'soon') ls = ls.filter(t => { const r = reach(t); return r && r.d <= 14; }).sort((a, b) => reach(a).d - reach(b).d);
     if (AU.filt === 'idle') ls = ls.filter(t => idleDays(t) >= 180);
     if (AU.locF) ls = ls.filter(t => U(t.loc) === U(AU.locF));
-    if (AU.lq) { const q = U(AU.lq); ls = ls.filter(t => U([fullName(t), t.loc, t.firm, t.makerArt, t.type].join(' ')).includes(q)); }
+    if (AU.lq) { const Hs = new Set(qFind(ls, U(AU.lq))); ls = ls.filter(t => Hs.has(t)); }
     $('ausLocF').innerHTML = AU.locF ? `<div class="locf"><span>⌂ ${esc(AU.locF)} · ${ls.length} Werkzeuge</span><button type="button" data-au="locx" aria-label="Filter weg">×</button></div>` : '';
     if (AU.filt !== 'soon') ls.sort((a, b) => (hasStock(b) - hasStock(a)) || (stockCls(a) === 'low' ? -1 : 0) - (stockCls(b) === 'low' ? -1 : 0) || String(a.loc || '~').localeCompare(String(b.loc || '~')) || fullName(a).localeCompare(fullName(b)));
     const lowIds = new Set(low.map(t => t.id)), grouped = (AU.filt === 'min' || AU.filt === 'att') && !AU.locF && !AU.lq;
@@ -9943,7 +9978,7 @@ ${labelCSS(o)}
         if (G[g].length) html += `<div class="al2-gh"><span>${l} · ${G[g].length}</span>${btn}</div>${card(G[g], g)}`; });
     } else if (ls.length) html = card(ls, 'all');
     $('ausList').innerHTML = html
-      || (AU.lq ? `<div class="empty"><b>Nichts gefunden für „${esc(AU.lq)}“</b></div>` : AU.filt === 'att' && S.lib.length ? `<div class="allgood"><span><b>Nichts knapp</b><small>Kein Werkzeug leer oder unter Min. <button type="button" class="link" data-au="filt" data-v="all">Alle ${S.lib.length} zeigen</button></small></span></div>` : `<div class="empty"><b>${S.lib.length ? 'Nichts in diesem Filter' : 'Noch keine Werkzeuge'}</b></div>`);
+      || (AU.lq ? `<div class="empty"><b>Nichts gefunden für „${esc(AU.lq)}“</b>${qNearHTML(AU.lq, t => `data-au="pick" data-id="${t.id}"`)}</div>` : AU.filt === 'att' && S.lib.length ? `<div class="allgood"><span><b>Nichts knapp</b><small>Kein Werkzeug leer oder unter Min. <button type="button" class="link" data-au="filt" data-v="all">Alle ${S.lib.length} zeigen</button></small></span></div>` : `<div class="empty"><b>${S.lib.length ? 'Nichts in diesem Filter' : 'Noch keine Werkzeuge'}</b></div>`);
     { const lim = Date.now() - 7 * DAYMS, mAll = (S.moves || []).filter(m => !(m.kind === 'rueck' && !m.qty)), recent = mAll.filter(m => m.ts >= lim), base = (recent.length >= 5 ? recent : mAll.slice(-25)).slice().reverse().sort((x, y) => y.ts - x.ts), lastM = mAll[mAll.length - 1];
       const LF = AU.lf || '', kOf = m => m.kind === 'aus' ? 'aus' : m.kind === 'inv' ? 'inv' : 'ein', cnt = { aus: 0, ein: 0, inv: 0 }; base.forEach(m => cnt[kOf(m)]++);
       const list = LF ? base.filter(m => kOf(m) === LF) : base, LIM = 6, show = AU.logAll ? list : list.slice(0, LIM), top = lastM;
@@ -11521,7 +11556,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     let body = '', foot = '';
     if (key === 'scan') {
       const q = U(BO.q), last = id => Math.max(0, ...S.items.filter(i => i.libId === id).map(i => i.sentAt || i.createdAt || 0));
-      let list = q ? S.lib.filter(x => match(hay(x), q)) : S.lib.slice().sort((a, b) => last(b.id) - last(a.id) || (b.createdAt || 0) - (a.createdAt || 0));
+      let list = q ? qFind(S.lib, q) : S.lib.slice().sort((a, b) => last(b.id) - last(a.id) || (b.createdAt || 0) - (a.createdAt || 0));
       const total = list.length, lim = q || BO.all ? 300 : 30; list = list.slice(0, lim);
       body = `<button type="button" class="mw-scan" data-bo="newscan">${IC_CAM}<span><b>Neues Werkzeug scannen</b><small>FOTO VOM ETIKETT · KI LEGT AN · DANN BESTELLEN</small></span></button>
         ${BO.unknown ? `<div class="bo-unk"><div><b>Code unbekannt</b><span class="mono">${esc(BO.unknown)}</span></div><div class="row"><button type="button" class="btn sm primary" data-bo="newscan">Als neues Werkzeug scannen</button></div><small>Oder unten aus der Bibliothek wählen – der Code wird daran gemerkt.</small></div>` : ''}
@@ -11649,7 +11684,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
   $('bo').addEventListener('keydown', e => {
     if (e.key === 'Escape') { boClose(); return; }
     if (e.key !== 'Enter') return;
-    if (e.target.id === 'boQ') { e.preventDefault(); const v = e.target.value.trim(); const t = findByCode(v) || S.lib.find(x => match(hay(x), U(v))); if (t) boPick(t, true); else { beep(true); toast('Nicht gefunden'); } }
+    if (e.target.id === 'boQ') { e.preventDefault(); const v = e.target.value.trim(); const t = findByCode(v) || qFind(S.lib, U(v))[0]; if (t) boPick(t, true); else { beep(true); toast('Nicht gefunden'); } }
     if (e.target.id === 'boN') { e.preventDefault(); $('bo').querySelector('[data-bo="add"]')?.click(); }
   });
   window.__boOpen = boOpen;   // Test-Haken
@@ -11956,7 +11991,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
   function lnRes() {
     const R = $('lnRes'), inp = $('lnQ'); if (!R || !inp) return;
     const q = U(inp.value), last = id => Math.max(0, ...(S.moves || []).filter(m => m.libId === id).map(m => m.ts || 0), ...S.items.filter(i => i.libId === id).map(i => i.sentAt || i.createdAt || 0));
-    const list = (q ? S.lib.filter(x => match(hay(x), q)) : S.lib.slice().sort((a, b) => last(b.id) - last(a.id))).slice(0, q ? 40 : 12);
+    const list = (q ? qFind(S.lib, q) : S.lib.slice().sort((a, b) => last(b.id) - last(a.id))).slice(0, q ? 40 : 12);
     R.innerHTML = (!q && list.length ? '<div class="mw-sec">ZULETZT BENUTZT</div>' : '') + (list.map(x => `<button type="button" class="ln-r ${stockCls(x) === 'low' ? 'low' : ''}" data-lr="${x.id}">${thumb(x.img, '', x)}<span class="t"><b>${esc(fullName(x))}</b><small>${[x.firm || x.makerArt, x.loc && '⌂ ' + U(x.loc)].filter(Boolean).map(esc).join(' · ') || esc(x.type || '')}</small></span><span class="s">${hasStock(x) ? x.stock : '–'}<small>BESTAND</small></span></button>`).join('')
       || `<div class="ln-none">${q ? 'Nichts gefunden' : 'Bibliothek ist leer'}</div>`);
   }
@@ -12012,7 +12047,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     qi.addEventListener('keydown', e => {
       if (e.key === 'Escape') { qi.value = ''; qi.blur(); lnSearch(el, false); return; }
       if (e.key !== 'Enter') return; e.preventDefault();
-      const t = findByCode(qi.value) || S.lib.find(x => match(hay(x), U(qi.value))); if (t) act(() => { setView('lib'); openDetail(t.id); }); else { const cr = catFind(qi.value) || catSearch(qi.value, 2).filter((x, i, a) => a.length === 1)[0]; if (cr && can('adm')) catOffer(cr, x => { setView('lib'); openDetail(x.id); }); else toast('Nichts gefunden'); }
+      const t = findByCode(qi.value) || qFind(S.lib, U(qi.value))[0]; if (t) act(() => { setView('lib'); openDetail(t.id); }); else { const cr = catFind(qi.value) || catSearch(qi.value, 2).filter((x, i, a) => a.length === 1)[0]; if (cr && can('adm')) catOffer(cr, x => { setView('lib'); openDetail(x.id); }); else toast('Nichts gefunden'); }
     });
     // nach unten wischen = zur Übersicht
     let y0 = null, dy = 0;
@@ -12113,6 +12148,48 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
   // SYNC (Supabase, Code-basiert)
   // =====================================================================
   const SB = { url: 'https://hmovohlcesuoplazunzt.supabase.co', key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhtb3ZvaGxjZXN1b3BsYXp1bnp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA5MjY3NzQsImV4cCI6MjEwNjUwMjc3NH0.5UbYDgmZn6DmojwurSyFSmTn2k0lprIyr751Hq8rXig' };
+  // ---------- Sicherungen auf diesem Gerät (12/2026): täglich + vor großen Änderungen, 7 Tage, IndexedDB ----------
+  const SNAP_KEYS = ['items', 'lib', 'orders', 'types', 'meta', 'sets', 'moves', 'evs'];
+  const snapDb = () => new Promise((ok, no) => { try { const r = indexedDB.open('cititool_snap', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'ts' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+  const snapCount = d => { const n = k => { try { return (JSON.parse(d[k] || '[]') || []).length; } catch { return 0; } }; return { lib: n('lib'), moves: n('moves'), orders: n('orders'), items: n('items') }; };
+  function snapTake(reason) {   // liest den Stand sofort (synchron), schreibt dann im Hintergrund
+    let d; try { d = Object.fromEntries(SNAP_KEYS.map(k => [k, localStorage.getItem(K[k]) || ''])); } catch { return Promise.resolve(); }
+    if (!d.lib && !d.items) return Promise.resolve();
+    const rec = { ts: Date.now(), reason: reason || 'täglich', d, n: snapCount(d) };
+    return snapDb().then(db => new Promise(ok => { const tx = db.transaction('s', 'readwrite'), st = tx.objectStore('s'); st.put(rec);
+      const lim = Date.now() - 7 * DAYMS; const g = st.getAll(); g.onsuccess = () => { const L = g.result.sort((a, b) => b.ts - a.ts); L.forEach((x, i) => { if (x.ts < lim || i >= 30) st.delete(x.ts); }); };
+      tx.oncomplete = () => ok(); tx.onerror = () => ok(); })).catch(() => {});
+  }
+  const snapList = () => snapDb().then(db => new Promise(ok => { const g = db.transaction('s').objectStore('s').getAll(); g.onsuccess = () => ok(g.result.sort((a, b) => b.ts - a.ts)); g.onerror = () => ok([]); })).catch(() => []);
+  function snapDaily() { snapList().then(L => { const t = new Date().toDateString(); if (!L.some(x => x.reason === 'täglich' && new Date(x.ts).toDateString() === t)) snapTake('täglich'); }); }
+  setTimeout(snapDaily, 4000);
+  const snapWhen = ts => { const d = new Date(ts), t = new Date(), y = new Date(Date.now() - DAYMS); const hm = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === t.toDateString() ? 'Heute ' + hm : d.toDateString() === y.toDateString() ? 'Gestern ' + hm : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hm; };
+  let SNAPS = [];
+  async function snapSheet(pick) {
+    if (!can('adm')) { accDeny(); return; }
+    $('setgSheet').hidden = true; SNAPS = await snapList();
+    const cur = snapCount(Object.fromEntries(SNAP_KEYS.map(k => [k, localStorage.getItem(K[k]) || ''])));
+    if (pick) { const x = SNAPS.find(y => y.ts === +pick); if (!x) return;
+      const dl = (l, a, b) => `<div class="sn-r"><span>${l}</span><span class="mono">${a} → ${b}</span><span class="sn-p ${b < a ? 'w' : b > a ? 'u' : ''}">${b === a ? 'gleich' : (b > a ? '+' : '') + (b - a)}</span></div>`;
+      cabSheet('↺', 'Zurück auf ' + snapWhen(x.ts) + '?', x.reason === 'täglich' ? 'tägliche Sicherung' : x.reason, `<div class="sn-l">${dl('Buchungen', cur.moves, x.n.moves)}${dl('Werkzeug-Karten', cur.lib, x.n.lib)}${dl('Bestellungen', cur.orders, x.n.orders)}${dl('Positionen', cur.items, x.n.items)}</div>
+        <div class="hint">Der jetzige Stand wird vorher selbst gesichert – du kannst also wieder zurück. Danach lädt die App neu; beim nächsten Sync bekommen auch die anderen Geräte diesen Stand.</div>
+        <div class="ws-act3"><button type="button" class="btn" data-snap="list">Abbrechen</button><button type="button" class="btn primary" data-snap="do:${x.ts}">Wiederherstellen</button></div>`);
+      return; }
+    cabSheet('↺', 'Wiederherstellen', SNAPS.length ? `${SNAPS.length} Sicherungen · nur auf diesem Gerät` : 'Noch keine Sicherung',
+      SNAPS.length ? `<div class="sn-l">${SNAPS.map(x => `<button type="button" class="sn-i" data-snap="pick:${x.ts}"><span><b>${snapWhen(x.ts)}</b><small>${x.reason === 'täglich' ? `${x.n.lib} Karten · ${x.n.moves} Buchungen` : esc(x.reason)}</small></span><span class="sn-p ${x.reason === 'täglich' ? '' : 'w'}">${x.reason === 'täglich' ? 'täglich' : 'vor Änderung'}</span><span class="sn-c">›</span></button>`).join('')}</div>
+        <div class="hint">Automatisch einmal am Tag und vor großen Änderungen (Excel-Import, Backup laden, „Alle abhaken“, Schrank löschen). Bis 7 Tage zurück. Daten im Browser löschen = Sicherungen weg – darum zusätzlich ab und zu „Backup speichern“.</div>`
+      : '<div class="hint">Die erste Sicherung entsteht automatisch beim nächsten Öffnen der App.</div>');
+  }
+  async function snapRestore(ts) {
+    const x = SNAPS.find(y => y.ts === +ts); if (!x || !can('adm')) return;
+    await snapTake('vor Wiederherstellen');
+    try { SNAP_KEYS.forEach(k => { if (x.d[k]) localStorage.setItem(K[k], x.d[k]); else localStorage.removeItem(K[k]); }); try { localStorage.setItem(SK.dirty, '1'); } catch {} }
+    catch { toast('Wiederherstellen fehlgeschlagen – Speicher voll?'); return; }
+    toast('✓ Wiederhergestellt – App lädt neu'); setTimeout(() => location.reload(), 700);
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-snap]'); if (!b) return; const [a, v] = b.dataset.snap.split(':');
+    if (a === 'open' || a === 'list') snapSheet(); else if (a === 'pick') snapSheet(v); else if (a === 'do') snapRestore(v); });
   const SK = { code: 'syncop_bestellliste_synccode', base: 'syncop_bestellliste_syncbase', dirty: 'syncop_bestellliste_syncdirty', last: 'syncop_bestellliste_synclast' };
   const SY = { busy: false, applying: false, timer: null, conflict: null, msg: '', err: '', errSince: 0, errShown: false, loaded: false };
   const syCode = () => lsGet(SK.code);
@@ -12230,7 +12307,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
       const r = document.querySelector(`#waiting [data-oa="tog"][data-id="${o.id}"]`)?.closest('.ord'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'start' }); r.classList.remove('mbf'); void r.offsetWidth; r.classList.add('mbf'); } return; }
   });
   // ---------- Version: Nummer anzeigen, neue Version erkennen ----------
-  const APP_VER = '2026.12.21-7';
+  const APP_VER = '2026.12.21-9';
   let verSeen = '';
   async function verCheck() {
     if (!/^https?:/.test(location.protocol)) return;
@@ -12900,7 +12977,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
         <div class="kp-rs">${PROB_REASONS.map(r => `<button type="button" class="kp-r" data-ks="kpReason" data-v="${r}" aria-pressed="${KP.reason === r}">${ico(r)}<span>${kpLabel(r)}</span></button>`).join('')}</div>`;
       foot = `<button type="button" class="ks-b ghost" data-ks="kpClose">Abbrechen</button><button type="button" class="ks-b go" data-ks="kpStep" data-n="2" ${KP.reason ? '' : 'disabled'}>${KP.reason ? `Weiter${IC_NEXT}` : 'Bitte oben wählen'}</button>`;
     } else if (st === 2) {
-      const hits = q ? S.lib.filter(x => match(hay(x), q)).slice(0, 5) : [];
+      const hits = q ? qFind(S.lib, q).slice(0, 5) : [];
       body = `<h3 class="kp-q">Welches Werkzeug?</h3>
         ${t ? `${toolRow(t, `<button type="button" class="kp-close" data-ks="kpTool" data-id="">Anderes</button>`)}<p class="kp-hint" style="margin-top:14px">Stimmt das? Dann weiter.</p>`
           : `<p class="kp-hint">${KS.on ? 'Etikett vor die Kamera halten oder suchen.' : 'Suchen und antippen.'} Unbekannt? Einfach weiter.</p>
@@ -12978,12 +13055,12 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     const P = $('ksPanel'); if (!P) return;
     $('ksCam').classList.toggle('dim', KS.step !== 'idle');
     if (KS.step === 'idle') {
-      const q = U(KS.q || ''), hits = q ? S.lib.filter(t => !t.stPending && match(hay(t), q)).slice(0, 12) : [], top = q ? [] : ksTop();
+      const q = U(KS.q || ''), hits = q ? qFind(S.lib, q, t => !t.stPending).slice(0, 12) : [], top = q ? [] : ksTop();
       const cats = q && q.length >= 3 ? catSearch(q, 6) : [];
       const catHTML = cats.length ? `<div class="ks-sub">Aus BIOS-Katalog</div><div class="ks-list">${cats.map(r => { const p = catParsed(r); return `<button type="button" class="ks-row cat" data-ks="cat" data-f="${r.a}"><span class="th ks-catic">BIOS</span><span class="nm"><small>${esc(p.t.type || '')} · ${r.a}</small><b>${esc(fullName(p.t))}</b></span></button>`; }).join('')}</div>` : '';
       P.innerHTML = `<h1 class="ks-t">Werkzeug scannen</h1><p class="ks-s">QR-Code vom Etikett vor die Kamera halten</p>
         <div class="ks-search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="ksQ" type="search" autocomplete="off" placeholder="Oder suchen: CNMG, Ø8, Artikelnummer" value="${esc(KS.q || '')}">${lsBtn('ks')}</div>${(S.meta.cab || []).length ? `<button type="button" class="cb-open ks-cb" data-cabopen="ks"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 8.5h16M4 14h16M10 6h4M10 11.5h4M10 17h4"/></svg>Aus dem Schrank wählen</button>` : ''}<div hidden></div>
-        ${q ? (hits.length ? `<div class="ks-list">${hits.map(t => `<button type="button" class="ks-row" data-ks="pick" data-id="${t.id}">${thumb(t.img, '', t)}<span class="nm"><small>${esc(t.type || '')}${t.loc ? ' · ' + esc(U(t.loc)) : ''}</small><b>${esc(shortName(t) || fullName(t))}</b></span>${ksStock(t)}</button>`).join('')}</div>${catHTML}` : catHTML || `<p class="ks-empty">Nichts gefunden zu „${esc(KS.q)}“</p>`)
+        ${q ? (hits.length ? `<div class="ks-list">${hits.map(t => `<button type="button" class="ks-row" data-ks="pick" data-id="${t.id}">${thumb(t.img, '', t)}<span class="nm"><small>${esc(t.type || '')}${t.loc ? ' · ' + esc(U(t.loc)) : ''}</small><b>${esc(shortName(t) || fullName(t))}</b></span>${ksStock(t)}</button>`).join('')}</div>${catHTML}` : catHTML || `<p class="ks-empty">Nichts gefunden zu „${esc(KS.q)}“</p>${qNearHTML(KS.q, t => `data-ks="pick" data-id="${t.id}"`)}`)
           : top.length ? `<div class="ks-sub">Oft genommen</div><div class="ks-tiles">${top.map(t => `<button type="button" class="ks-tile" data-ks="pick" data-id="${t.id}">${thumb(t.img, '', t)}<b>${esc(shortName(t) || fullName(t))}</b>${hasStock(t) ? `<small class="mono ${stockCls(t)}">${t.stock} STK</small>` : ''}</button>`).join('')}</div>` : ''}`;
       return;
     }
@@ -13131,7 +13208,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     if (e.target.id === 'ksQ') { KS.q = e.target.value; const pos = e.target.selectionStart; ksRender(); const q = $('ksQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch {} } }
   });
   $('kiosk').addEventListener('keydown', e => {
-    if (e.target.id === 'ksQ' && e.key === 'Enter') { e.preventDefault(); const raw = e.target.value.trim(); const t = findByCode(raw) || (S.lib.filter(x => match(hay(x), U(raw)))[0]); if (t) ksPick(t); }
+    if (e.target.id === 'ksQ' && e.key === 'Enter') { e.preventDefault(); const raw = e.target.value.trim(); const t = findByCode(raw) || qFind(S.lib, U(raw))[0]; if (t) ksPick(t); }
     if (e.target.id === 'ksWho' && e.key === 'Enter') { e.preventDefault(); const v = U(e.target.value.trim()); if (v) { KS.who = v; ksRender(); } }
   });
   $('kiosk').addEventListener('change', e => { if (e.target.id === 'ksWho') { const v = U(e.target.value.trim()); if (v) { KS.who = v; ksRender(); } } });
@@ -13157,7 +13234,7 @@ Antworte NUR mit JSON: {"map":["feld oder leer", ...]} – gleiche Reihenfolge u
     });
     M.addEventListener('keydown', e => {
       if (e.target.id === 'kpWho' && e.key === 'Enter') { e.preventDefault(); const v = U(e.target.value.trim()); if (v) { KS.who = v; kpGo(4); } return; }
-      if (e.target.id === 'kpQ' && e.key === 'Enter') { e.preventDefault(); const raw = e.target.value.trim(); const x = findByCode(raw) || (S.lib.filter(y => match(hay(y), U(raw)))[0]); if (x) { KP.t = x.id; KP.q = ''; kpGo(3); } }
+      if (e.target.id === 'kpQ' && e.key === 'Enter') { e.preventDefault(); const raw = e.target.value.trim(); const x = findByCode(raw) || qFind(S.lib, U(raw))[0]; if (x) { KP.t = x.id; KP.q = ''; kpGo(3); } }
     });
     M.addEventListener('change', e => { if (e.target.id === 'kpWho') { const v = U(e.target.value.trim()); if (v) { KS.who = v; kpGo(4); } } });
   }
