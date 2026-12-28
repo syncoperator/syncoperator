@@ -3,65 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#121214">
+<meta name="theme-color" content="#f4f6f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Погода">
 <title>Точная погода</title>
+<!-- Design process: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. Icons: Lucide (ISC) -->
+<script>try{const t=localStorage.getItem("pogoda-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{--bg:#121214;--well:#1e1e21;--ink:#fff;--gray:#b9b9be;--accent:#fec394;--wet:#9ad8ff;--line:#323236}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:720px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px 40px}
-form{display:flex;gap:8px}
-input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--well);color:var(--ink);font:inherit}
-button{height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:#121214;font:600 15px system-ui,sans-serif;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-h1{font-size:20px;margin:28px 0 0}
-h2{font-size:18px;margin:36px 0 10px}
-.hero{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.hero b{font-size:56px;line-height:1.1;letter-spacing:-.02em}
-.sub,.note{color:var(--gray);margin:4px 0}
-.note{font-size:14px}
-#verdict{margin:14px 0 0;max-width:60ch}
-details{border-top:1px solid var(--line)}
-details:last-of-type{border-bottom:1px solid var(--line)}
-summary{display:grid;grid-template-columns:74px 1fr 44px 58px;gap:10px;align-items:center;min-height:62px;cursor:pointer;list-style:none}
-summary::-webkit-details-marker{display:none}
-.day{font-weight:600;line-height:1.25}.day small{display:block;font-weight:400;color:var(--gray);font-size:13px}
-.track{position:relative;height:8px;border-radius:4px;background:#ffffff26}
-.span{position:absolute;top:0;height:8px;border-radius:4px;background:#c99a75}
-.dot{position:absolute;top:-2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff}
-.what{font-size:13px;color:var(--gray);margin-top:7px}
-.num{text-align:right;font-weight:600}.mm{text-align:right;color:var(--wet);font-size:14px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th{font-weight:400;color:var(--gray);font-size:13px;text-align:right;padding:6px 0 6px 8px}
-td{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left;padding-left:0}
-details table{margin-bottom:14px}
-.miss{color:var(--accent)}
-#msg{margin-top:28px;color:var(--gray)}
-footer{margin-top:36px;color:var(--gray);font-size:13px}a{color:inherit}
-@media(max-width:380px){summary{grid-template-columns:72px 1fr 36px 52px;gap:8px}}
+:root{color-scheme:light;--bg:#f4f6f6;--card:#fff;--raised:#e9eded;--ink:#171a1b;--sec:#4b5356;--muted:#626b6f;--line:#171a1b1a;--pen:#bd3a1d;--band:#bd3a1d24;--rain:#2b6c9e;--ease:cubic-bezier(.22,1,.36,1)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141516;--card:#1a1c1d;--raised:#25282a;--ink:#ececea;--sec:#a9aeb0;--muted:#8d9396;--line:#ececea1a;--pen:#ff8263;--band:#ff82632e;--rain:#74b4e0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141516;--card:#1a1c1d;--raised:#25282a;--ink:#ececea;--sec:#a9aeb0;--muted:#8d9396;--line:#ececea1a;--pen:#ff8263;--band:#ff82632e;--rain:#74b4e0}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+main{max-width:1040px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;transition:background-color .15s var(--ease),transform .15s var(--ease)}button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+header{display:flex;align-items:center;height:44px}header strong{font-weight:600;flex:1}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--sec)}
+@media(hover:hover){.ib:hover,.chip:hover,#sug button:hover{background:var(--raised)}}
+header .ib:last-child{margin-right:-13px}
+form{position:relative;display:flex;align-items:center;margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+form:focus-within{border-color:var(--pen)}form>svg{margin-left:14px;color:var(--muted)}
+input{flex:1;min-width:0;height:48px;padding:0 10px;border:0;background:none;outline:0}input::placeholder{color:var(--muted);opacity:1}input::-webkit-search-cancel-button{display:none}
+#sug{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002}
+#sug button{display:block;width:100%;min-height:44px;padding:4px 12px;text-align:left;border-radius:8px}#sug small{color:var(--muted);font-size:14px;margin-left:8px}
+#saved{display:flex;gap:8px;overflow-x:auto;margin:8px -16px 0;padding:0 16px;scrollbar-width:none}
+.chip{flex:none;height:40px;padding:0 14px;border-radius:10px;font-size:15px;color:var(--sec)}.chip[aria-current=true]{background:var(--raised);color:var(--ink)}
+#msg{margin:24px 0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--sec)}
+#msg p{margin:0 0 12px}#msg p:last-child{margin:0}.btn{height:44px;padding:0 16px;margin-right:8px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:500;font-size:15px}.btn.b{background:var(--raised);color:var(--ink)}
+.top{margin-top:24px}.pl{display:flex;align-items:center}h1{margin:0;font-size:20px;line-height:28px;font-weight:500;flex:1;min-width:0}.pl .ib:last-child{margin-right:-13px}
+.on svg{fill:var(--pen);stroke:var(--pen)}
+.hero{display:flex;align-items:center;gap:16px;margin-top:4px}.big{white-space:nowrap;flex:none;font-size:72px;line-height:76px;font-weight:500;letter-spacing:-.03em}.big sup{font-size:20px;line-height:0;letter-spacing:0;font-weight:400;color:var(--pen);vertical-align:36px;margin-left:4px}
+.hero p{margin:0;color:var(--sec);font-size:15px;line-height:22px}.hero p b{display:block;font-weight:500;color:var(--ink);font-size:17px;line-height:24px}
+#verdict{margin:16px 0 0;font-size:18px;line-height:28px;max-width:58ch;text-wrap:pretty}
+h2{font-size:20px;line-height:28px;font-weight:500;margin:40px 0 4px}.note{color:var(--sec);font-size:15px;line-height:22px;margin:0 0 12px;max-width:62ch}
+.paper{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 8px 8px;margin-top:24px}
+#chart svg{display:block;width:100%;overflow:visible}#chart text{font:12px system-ui,sans-serif;fill:var(--muted)}#chart .v{font-size:13px;font-weight:600;fill:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 8px;font-size:13px;line-height:20px;color:var(--sec)}.key span{display:flex;align-items:center;gap:6px}.key i{width:16px;height:0;border-top:2px solid var(--ink)}.key .r{width:9px;height:9px;border:1.5px solid var(--pen);border-radius:50%}.key .b{height:10px;border:0;background:var(--band);border-radius:2px}.key .w{width:8px;height:10px;border:0;background:var(--rain);border-radius:2px}
+details{border-top:1px solid var(--line)}#days details:last-child{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:76px 20px 1fr 56px;gap:12px;align-items:center;min-height:68px;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary b{font-weight:500;display:block;line-height:20px}summary small{display:block;font-size:13px;line-height:20px;color:var(--muted)}summary svg{color:var(--sec)}summary .wet{color:var(--rain)}
+.tm{text-align:right}.tm b{font-size:20px;line-height:24px}
+.in{padding-bottom:20px}.hrs text{font:12px system-ui,sans-serif;fill:var(--muted)}.hrs{display:block;width:100%;overflow:visible;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:22px}th{font-weight:400;color:var(--muted);font-size:13px;text-align:right;padding:4px 0 4px 8px}td{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--line)}th:first-child,td:first-child{text-align:left;padding-left:0}.sum td{font-weight:600}
+.rank{display:grid;grid-template-columns:112px 1fr 52px;gap:12px;align-items:center;min-height:40px;font-size:15px}.rank i{display:block;height:6px;border-radius:3px;background:var(--muted);transform-origin:left}.rank:first-child i{background:var(--pen)}.rank span:last-child{text-align:right}
+.seg{display:inline-flex;padding:4px;margin-bottom:8px;background:var(--raised);border-radius:12px}.seg button{height:36px;padding:0 14px;border-radius:8px;font-size:15px;color:var(--sec)}.seg [aria-pressed=true]{background:var(--card);color:var(--ink)}
+.miss{color:var(--pen);font-weight:500}
+footer{margin-top:40px;color:var(--muted);font-size:13px;line-height:20px;max-width:70ch}a{color:inherit;text-underline-offset:2px}
+.load{opacity:.45;transition:opacity .2s var(--ease)}
+@media(min-width:860px){main{padding-left:32px;padding-right:32px}.two{display:grid;grid-template-columns:1fr 1fr;gap:48px}form{max-width:480px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<form id="f"><input id="q" aria-label="Город" placeholder="Город" autocomplete="off"><button>Показать</button></form>
-<p id="msg" role="status">Собираю данные…</p>
+<header><strong>Точная погода</strong><button class="ib" id="share" aria-label="Поделиться прогнозом"></button><button class="ib" id="theme" aria-label="Сменить тему"></button><button class="ib" id="again" aria-label="Обновить"></button></header>
+<form id="f" role="search"><span id="mag" hidden></span><input id="q" type="search" enterkeyhint="search" aria-label="Город" placeholder="Город" autocomplete="off"><button type="button" class="ib" id="geo" aria-label="Моё местоположение"></button><div id="sug" hidden></div></form>
+<nav id="saved" aria-label="Мои города"></nav>
+<div id="msg" role="status"><p>Собираю пять прогнозов и замеры станции</p></div>
 <div id="out" hidden>
-<h1 id="place"></h1>
-<div class="hero"><b id="now"></b><span id="nowt"></span></div>
-<p id="verdict"></p>
-<h2>5 дней</h2>
-<p class="note">Полоска показывает разброс источников, точка показывает общий вывод. Открой день, чтобы увидеть каждый источник.</p>
-<div id="days"></div>
-<h2>Кто как ошибался</h2>
-<p class="note">Средняя ошибка дневного максимума за последние 14 дней. Чем она меньше, тем больше веса у источника.</p>
-<table id="src"></table>
-<h2>Что обещали и что вышло</h2>
-<p class="note" id="proof"></p>
-<table id="past"></table>
+<section class="top"><div class="pl"><h1 id="place"></h1><button class="ib" id="fav"></button></div>
+<div class="hero"><div class="big" id="now"></div><p id="nowt"></p></div><p id="verdict"></p></section>
+<div class="paper"><div id="chart"></div><div class="key"><span><i></i>измерено</span><span><i class="r"></i>обещали за день</span><span><i style="border-color:var(--pen)"></i>общий прогноз</span><span><i class="b"></i>возможная ошибка</span><span><i class="w"></i>осадки</span></div></div>
+<h2>5 дней</h2><p class="note">Открой день: там погода по часам и прогноз каждого источника</p><div id="days"></div>
+<div class="two"><section><h2>Кто как ошибался</h2><p class="note">Средняя ошибка дневного максимума за 14 дней. Чем она меньше, тем больше вес источника</p><div class="seg" id="lead" role="group" aria-label="За сколько дней был прогноз"></div><div id="src"></div></section>
+<section><h2>Что обещали и что вышло</h2><p class="note" id="proof"></p><table id="past"></table></section></div>
 </div>
-<footer>Прогнозы: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Замеры: DWD через <a href="https://brightsky.dev/">Bright Sky</a>. Расчёт не заменяет официальные предупреждения DWD.</footer>
+<footer><span id="upd"></span> Прогнозы: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Замеры: DWD через <a href="https://brightsky.dev/">Bright Sky</a>. Расчёт не заменяет официальные предупреждения DWD.</footer>
 </main>
 <script>
 const DAY = 86400000;
@@ -95,7 +104,7 @@ const analyze = (fc, prev, fact, today) => {
   const runs = LEADS.map(L => MODELS.map(([id]) => byDay(prev.hourly.time, prev.hourly["temperature_2m_previous_day" + L + "_" + id], prev.hourly["precipitation_previous_day" + L + "_" + id])));
   const recs = runs.map(ms => ms.map(m => record(m, fact, past)));
   // The test of the merged forecast: each past day is judged only by what the OTHER days taught
-  const tests = runs.map(ms => past.filter(d => ms.some(m => m[d])).map(d => { const rest = past.filter(x => x !== d), m = merge(ms.map(x => x[d]), ms.map(x => record(x, fact, rest))); return { d, hi: r1(m.hi), fact: r1(fact[d].hi), rain: m.rain, wet: fact[d].mm >= WETMM }; }));
+  const tests = runs.map(ms => past.filter(d => ms.some(m => m[d])).map(d => { const rest = past.filter(x => x !== d), m = merge(ms.map(x => x[d]), ms.map(x => record(x, fact, rest))); return { d, hi: r1(m.hi), fact: r1(fact[d].hi), mm: r1(fact[d].mm), rain: m.rain, wet: fact[d].mm >= WETMM }; }));
   const errs = tests.map(t => mean(t.map(x => Math.abs(x.hi - x.fact))));
   const D = fc.daily, days = D.time.map((d, i) => {
     const at = i < 2 ? 0 : i < 4 ? 1 : 2, vals = MODELS.map(([id]) => { const g = k => D[k + "_" + id]?.[i]; return g("temperature_2m_max") == null || g("temperature_2m_min") == null ? null : { hi: g("temperature_2m_max"), lo: g("temperature_2m_min"), mm: g("precipitation_sum") ?? 0, code: g("weather_code"), gust: g("wind_gusts_10m_max") }; });
@@ -111,29 +120,38 @@ const analyze = (fc, prev, fact, today) => {
 const get = async (url, name) => { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status + " for " + name + ": " + (await r.text()).slice(0, 200)); return r.json(); };
 
 const HOME = { lat: 51.4, lon: 7.19, name: "Хаттинген", zone: "Europe/Berlin" };
-const $ = id => document.getElementById(id), KEY = "tochnaya-pogoda-v1";
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("pogoda-" + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("pogoda-" + k, JSON.stringify(v)); } catch (e) {} } };
 const esc = s => String(s).replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";");
-const deg = v => Math.round(v) + "°", com = v => v.toFixed(1).replace(".", ","), off = v => v == null ? "нет" : "±" + com(v) + "°";
-const say = (d, o) => new Intl.DateTimeFormat("ru", { ...o, timeZone: "UTC" }).format(new Date(d + "T12:00:00Z"));
+const num = v => String(Math.round(v) || 0).replace("-", "−"), deg = v => num(v) + "°", com = v => v.toFixed(1).replace(".", ",").replace("-", "−"), off = v => v == null ? "нет" : "±" + com(v) + "°", mm = v => (v > 0 && v < 1 ? com(v) : Math.round(v)) + " мм";
+const say = (d, o) => new Intl.DateTimeFormat("ru", { ...o, timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")), cap = s => s[0].toUpperCase() + s.slice(1);
 const WORDS = { clear: "ясно", partly: "переменная облачность", cloud: "облачно", rain: "дождь", snow: "снег" };
+const CL = "M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24";
+const ICON = { search: "M21 21l-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16", geo: "M2 12h3M19 12h3M12 2v3M12 19v3M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6", again: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5", share: "M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z", star: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z",
+  clear: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41", partly: "M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.95 12.65a4 4 0 0 0-5.93-4.13M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z", cloud: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z", rain: CL + "M16 14v6M8 14v6M12 16v6", snow: CL + "M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01" };
+const icon = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 
-async function find(text) {
-  const t = text.trim();
-  if (!t || /^(hattingen|хаттинген)$/i.test(t)) return HOME;
-  const r = await get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru&format=json&name=" + encodeURIComponent(t), "place"), g = r.results?.[0];
-  if (!g) throw new Error("нет места");
-  return { lat: +g.latitude.toFixed(2), lon: +g.longitude.toFixed(2), name: g.name + (g.country ? ", " + g.country : ""), zone: g.timezone || "Europe/Berlin" };
+const geocode = async (t, n) => (await get("https://geocoding-api.open-meteo.com/v1/search?count=" + n + "&language=ru&format=json&name=" + encodeURIComponent(t), "place")).results?.map(g => ({ lat: +g.latitude.toFixed(2), lon: +g.longitude.toFixed(2), name: g.name, area: [g.admin1, g.country].filter(Boolean).join(", "), zone: g.timezone || "Europe/Berlin" })) ?? [];
+// Hour by hour: every source corrected by its steady error, weighted like the day
+function addHours(w, fc) {
+  const H = fc.hourly; if (!H) return w;
+  w.days.forEach((d, i) => { const at = i < 2 ? 0 : i < 4 ? 1 : 2, R = w.recs[at]; d.hours = [];
+    H.time.forEach((t, k) => { if (t.slice(0, 10) !== d.d) return; let a = 0, s = 0, m = 0, h = 0, yes = 0, n = 0;
+      MODELS.forEach(([id], j) => { const v = H["temperature_2m_" + id]?.[k], p = H["precipitation_" + id]?.[k]; if (v == null) return; const g = 1 / (R[j].mae ** 2 + .25), q = R[j].hit ** 2; a += g; s += g * (v - (R[j].hi + R[j].lo) / 2); h += q; m += q * (p ?? 0); n++; if (p >= .1) yes++; });
+      if (n) d.hours.push([+t.slice(11, 13), r1(s / a), r1(m / h), yes, n]); }); });
+  return w;
 }
 async function collect(p) {
   const today = dayKey(Date.now(), p.zone), zone = encodeURIComponent(p.zone), ids = MODELS.map(m => m[0]);
-  const ask = list => get("https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_gusts_10m_max&models=" + list.join(",") + "&forecast_days=6&timezone=" + zone, "forecast");
+  const ask = list => get("https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon + "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code,wind_gusts_10m_max&hourly=temperature_2m,precipitation&models=" + list.join(",") + "&forecast_days=6&timezone=" + zone, "forecast");
   // If the joint request is refused, ask each source alone and keep those that answer
   const forecast = ask(ids).catch(async e => {
     if (!/^HTTP/.test(e.message)) throw e;
-    const daily = {};
-    for (const [id, a] of await Promise.all(ids.map(async id => [id, await ask([id]).catch(() => null)]))) if (a) { daily.time = a.daily.time; for (const k in a.daily) if (k !== "time") daily[k.endsWith(id) ? k : k + "_" + id] = a.daily[k]; }
-    if (!daily.time) throw e;
-    return { daily };
+    const out = { daily: {}, hourly: {} };
+    for (const [id, a] of await Promise.all(ids.map(async id => [id, await ask([id]).catch(() => null)]))) if (a) for (const part of ["daily", "hourly"]) for (const k in a[part] ?? {}) out[part][k === "time" || k.endsWith(id) ? k : k + "_" + id] = a[part][k];
+    if (!out.daily.time) throw e;
+    if (!out.hourly.time) delete out.hourly;
+    return out;
   });
   forecast.catch(() => {});
   let fact = null, station = null, at = p;
@@ -148,52 +166,120 @@ async function collect(p) {
   try { prev = await get("https://previous-runs-api.open-meteo.com/v1/forecast?latitude=" + at.lat + "&longitude=" + at.lon + (at.height != null ? "&elevation=" + at.height : "") + "&hourly=temperature_2m,precipitation," + vars + "&models=" + ids.join(",") + "&past_days=14&forecast_days=1&timezone=" + zone, "past"); }
   catch (e) { prev = { hourly: { time: [] } }; }
   fact ??= byDay(prev.hourly.time, prev.hourly.temperature_2m_icon_seamless, prev.hourly.precipitation_icon_seamless);
-  return { at: Date.now(), place: p, station, ...analyze(await forecast, prev, fact, today) };
+  const fc = await forecast;
+  return addHours({ at: Date.now(), place: p, station, ...analyze(fc, prev, fact, today) }, fc);
+}
+// Invented figures for a look at the app where the network is blocked. Always labelled as an example
+function example() {
+  const today = dayKey(Date.now(), HOME.zone), wave = (i, h) => 7 + 2.6 * Math.sin(i * .9) + 2.2 * Math.sin((h - 9) / 12 * Math.PI), prev = { hourly: { time: [] } }, fc = { daily: { time: [] }, hourly: { time: [] } }, T = [], R = [], push = (o, k, v) => (o[k] ??= []).push(v), wob = n => Math.sin(n * 12.9898) * .9;
+  for (let i = -14; i < 6; i++) { const past = i < 0, o = past ? prev.hourly : fc.hourly; if (!past) fc.daily.time.push(shift(today, i));
+    const all = MODELS.map(() => []);
+    for (let h = 0; h < 24; h++) { const t = shift(today, i) + "T" + String(h).padStart(2, "0") + ":00", v = wave(i, h) - (past ? 0 : i * .7), r = i % 3 === 0 && h > 11 && h < 18 ? .9 : 0; o.time.push(t); if (past) { T.push(r1(v)); R.push(r); }
+      MODELS.forEach(([id], j) => { if (past) for (const L of LEADS) { push(o, "temperature_2m_previous_day" + L + "_" + id, r1(v + wob(i * 7 + j * 3 + L) * (.5 + L * .3) + (j - 2) * .25)); push(o, "precipitation_previous_day" + L + "_" + id, wob(i * 5 + j) > .7 ? .4 : r); }
+        else { const x = r1(v + (j - 2) * .3 * (1 + i * .5)), m = j === 4 && i % 2 ? 0 : r1(r * (.5 + j * .2)); all[j].push([x, m]); push(o, "temperature_2m_" + id, x); push(o, "precipitation_" + id, m); } }); }
+    if (!past) MODELS.forEach(([id], j) => { const t = all[j].map(x => x[0]); push(fc.daily, "temperature_2m_max_" + id, Math.max(...t)); push(fc.daily, "temperature_2m_min_" + id, Math.min(...t)); push(fc.daily, "precipitation_sum_" + id, r1(all[j].reduce((a, x) => a + x[1], 0))); push(fc.daily, "weather_code_" + id, i % 3 === 0 ? 61 : i % 3 === 1 ? 2 : 3); push(fc.daily, "wind_gusts_10m_max_" + id, 28 + j * 3 + i); }); }
+  return addHours({ at: Date.now(), place: HOME, station: null, demo: true, ...analyze(fc, prev, byDay(prev.hourly.time, T, R), today) }, fc);
+}
+const nowHour = zone => +new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date());
+// The longest stretch in which at least half of the sources have rain
+function rainTime(d, from = 0) { let best = null, run = null; for (const [h, , , yes, n] of d.hours ?? []) { if (h >= from && yes * 2 >= n) { run ? run[1] = h + 1 : run = [h, h + 1]; if (!best || run[1] - run[0] > best[1] - best[0]) best = [...run]; } else run = null; } return best; }
+
+let W = null, lead = 0;
+const daysOf = w => w.days.filter(d => d.d >= dayKey(Date.now(), w.place.zone)).slice(0, 5);
+function chart() {
+  const w = W, days = daysOf(w), past = w.past, box = $("chart"), X = Math.max(280, box.clientWidth), Y = 236, L = 30, top = 24, bot = 158, n = past.length + days.length, step = (X - L - 8) / n, x = i => L + step * (i + .5);
+  const all = [...past.flatMap(p => [p.hi, p.fact]), ...days.flatMap(d => [d.hi - d.err, d.hi + d.err])], lo = Math.floor(Math.min(...all) - .5), hi = Math.ceil(Math.max(...all) + .5), y = v => bot - (v - lo) / Math.max(1, hi - lo) * (bot - top), k = past.length, P = a => a.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+  const gap = hi - lo > 12 ? 5 : hi - lo > 5 ? 2 : 1, grid = []; for (let v = Math.ceil(lo / gap) * gap; v <= hi; v += gap) grid.push(v);
+  const rmax = Math.max(4, ...past.map(p => p.mm ?? 0), ...days.map(d => d.mm)), bar = (i, v) => { const h = v >= .1 ? Math.max(2, v / rmax * 32) : 0; return h ? `<rect x="${x(i) - 5}" y="${202 - h}" width="10" height="${h}" rx="2" fill="var(--rain)"/>` : ""; };
+  const start = k ? [[x(k - 1), y(past[k - 1].fact)]] : [], up = [...start, ...days.map((d, i) => [x(k + i), y(d.hi + d.err)])], down = [...days.map((d, i) => [x(k + i), y(d.hi - d.err)]).reverse(), ...start];
+  box.innerHTML = `<svg viewBox="0 0 ${X} ${Y}" role="img" aria-label="Измеренные максимумы за ${k} дней и прогноз на ${days.length} дней">`
+    + grid.map(v => `<path d="M${L} ${y(v)}H${X - 4}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join("")
+    + `<path d="M${L} 202H${X - 4}" stroke="var(--line)"/><path d="M${x(k) - step / 2} 8V222" stroke="var(--muted)" stroke-dasharray="2 4"/><text x="${x(k) - step / 2 + 6}" y="14">прогноз</text>`
+    + `<path d="${P(up)}${P(down).replace("M", "L")}Z" fill="var(--band)"/><path d="${P([...start, ...days.map((d, i) => [x(k + i), y(d.hi)])])}" fill="none" stroke="var(--pen)" stroke-width="2" stroke-linejoin="round"/>`
+    + `<path d="${P(past.map((p, i) => [x(i), y(p.fact)]))}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`
+    + past.map((p, i) => `<path d="M${x(i)} ${y(p.hi)}V${y(p.fact)}" stroke="var(--pen)" stroke-width="1.5"/><circle cx="${x(i)}" cy="${y(p.hi)}" r="3.5" fill="var(--card)" stroke="var(--pen)" stroke-width="1.5"/>` + bar(i, p.mm ?? 0)).join("")
+    + days.map((d, i) => `<circle cx="${x(k + i)}" cy="${y(d.hi)}" r="3.5" fill="var(--pen)"/><text class="v" x="${x(k + i)}" y="${Math.max(28, y(d.hi + d.err) - 6)}" text-anchor="middle">${deg(d.hi)}</text>` + bar(k + i, d.mm)).join("")
+    + [...past, ...days].map((d, i) => `<text x="${x(i)}" y="220" text-anchor="middle"${i === k ? ' style="fill:var(--ink);font-weight:600"' : ""}>${say(d.d, { weekday: "short" })}</text>`).join("")
+    + days.map((d, i) => `<rect data-day="${i}" x="${x(k + i) - step / 2}" y="0" width="${step}" height="${Y}" fill="transparent" style="cursor:pointer"/>`).join("") + "</svg>";
+}
+function hourly(d, from) {
+  const h = d.hours; if (!h?.length) return "";
+  const X = Math.max(280, $("days").clientWidth), s = (X - 24) / 24, x = i => 12 + s * (i + .5), v = h.map(a => a[1]), lo = Math.min(...v), hi = Math.max(...v), y = t => 62 - (t - lo) / Math.max(2, hi - lo) * 34, rm = Math.max(1, ...h.map(a => a[2]));
+  return `<svg class="hrs" viewBox="0 0 ${X} 128" role="img" aria-label="Температура и осадки по часам">` + h.map(a => a[2] >= .1 ? `<rect x="${x(a[0]) - s * .35}" y="${106 - Math.max(2, a[2] / rm * 28)}" width="${s * .7}" height="${Math.max(2, a[2] / rm * 28)}" rx="2" fill="var(--rain)"/>` : "").join("")
+    + `<path d="M12 106H${X - 12}" stroke="var(--line)"/><path d="${h.map((a, i) => (i ? "L" : "M") + x(a[0]).toFixed(1) + " " + y(a[1]).toFixed(1)).join("")}" fill="none" stroke="var(--pen)" stroke-width="2" stroke-linejoin="round"/>`
+    + (from ? `<path d="M${x(from)} 14V106" stroke="var(--muted)" stroke-dasharray="2 4"/>` : "")
+    + h.filter(a => a[0] % 4 === 2).map(a => `<text x="${x(a[0])}" y="${y(a[1]) - 10}" text-anchor="middle" style="fill:var(--ink)">${deg(a[1])}</text><text x="${x(a[0])}" y="124" text-anchor="middle">${a[0]}:00</text>`).join("") + "</svg>";
+}
+function rank() {
+  const a = MODELS.map((m, i) => [m[1], W.recs[lead][i].raw]).sort((p, q) => (p[1] ?? 99) - (q[1] ?? 99)), max = Math.max(...a.map(p => p[1] ?? 0), .1);
+  $("lead").innerHTML = LEADS.map((L, i) => `<button type="button" data-l="${i}" aria-pressed="${i === lead}">За ${L} ${["день", "дня", "дней"][i]}</button>`).join("");
+  $("src").innerHTML = a.map(([n, v]) => `<div class="rank"><span>${n}</span><span>${v == null ? "" : `<i style="width:${Math.max(3, v / max * 100)}%"></i>`}</span><span>${off(v)}</span></div>`).join("");
 }
 function show(w, stale) {
-  const days = w.days.filter(d => d.d >= dayKey(Date.now(), w.place.zone)).slice(0, 5);
-  if (!days.length) throw new Error("устарело");
-  const n = days[0], wetDays = days.filter(d => d.kind === "rain" || d.kind === "snow"), wettest = days.reduce((a, d) => d.mm > a.mm ? d : a), shaky = days.reduce((a, d) => d.err > a.err ? d : a), long = { weekday: "long", day: "numeric", month: "long" };
-  $("place").textContent = w.place.name;
-  $("now").textContent = Math.round(n.hi) + " °C";
-  $("nowt").innerHTML = "сегодня максимум, " + WORDS[n.kind] + "<br><span class='sub'>минимум " + deg(n.lo) + ", порывы до " + n.gust + " км/ч</span>";
-  $("verdict").textContent = (wetDays.length ? "Осадки ждут в " + wetDays.length + " из " + days.length + " дней, больше всего " + say(wettest.d, long) + ": около " + Math.round(wettest.mm) + " мм." : "Существенных осадков не ждут.")
-    + " Меньше всего уверенности: " + say(shaky.d, long) + ", возможная ошибка " + off(shaky.err) + "."
-    + (w.best ? " Точнее всех в последние дни: " + w.best.name + "." : "");
-  const lo = Math.min(...days.map(d => d.min)) - .5, hi = Math.max(...days.map(d => d.max)) + .5, x = v => Math.min(98, Math.max(2, (v - lo) / Math.max(1, hi - lo) * 100));
-  const open = [...document.querySelectorAll("#days details")].map(d => d.open);
-  $("days").innerHTML = days.map((d, i) => `<details${open[i] ? " open" : ""}><summary><span class="day">${i ? say(d.d, { weekday: "short" }) : "Сегодня"}<small>${say(d.d, { day: "numeric", month: "short" })}</small></span>
-    <span><span class="track" style="display:block"><i class="span" style="left:${x(d.min)}%;width:${x(d.max) - x(d.min)}%"></i><i class="dot" style="left:${x(d.hi)}%"></i></span><span class="what" style="display:block">${WORDS[d.kind]}, осадки ${d.wet} из ${d.of}</span></span>
-    <span class="num">${deg(d.hi)}</span><span class="mm">${d.mm < 1 ? com(d.mm) : Math.round(d.mm)} мм</span></summary>
-    <table><tr><th>Источник</th><th>Макс.</th><th>Мин.</th><th>Осадки</th><th>Порывы</th></tr>${d.vals.map((v, k) => v ? `<tr><td>${MODELS[k][1]}</td><td>${deg(v.hi)}</td><td>${deg(v.lo)}</td><td>${com(v.mm)} мм</td><td>${v.gust == null ? "нет" : Math.round(v.gust)}</td></tr>` : "").join("")}
-    <tr><td><b>Вывод</b></td><td><b>${deg(d.hi)}</b></td><td><b>${deg(d.lo)}</b></td><td><b>${com(d.mm)} мм</b></td><td>${off(d.err)}</td></tr></table></details>`).join("");
-  const order = MODELS.map((m, i) => i).sort((a, b) => (w.recs[0][a].raw ?? 99) - (w.recs[0][b].raw ?? 99));
-  $("src").innerHTML = "<tr><th>Источник</th><th>За 1 день</th><th>За 3 дня</th><th>За 5 дней</th></tr>" + order.map(i => `<tr><td>${MODELS[i][1]}</td>${LEADS.map((L, k) => `<td>${off(w.recs[k][i].raw)}</td>`).join("")}</tr>`).join("");
-  $("proof").textContent = w.n ? "Общий прогноз за день до даты. Средняя ошибка " + off(w.err) + ", дождь угадан " + w.rainOk + " из " + w.n + ". " + (w.station ? "Факт: станция DWD " + w.station + "." : "Станции рядом нет, для сравнения взят расчёт ICON.") : "Прошлые прогнозы сейчас недоступны.";
-  $("past").innerHTML = w.n ? "<tr><th>День</th><th>Прогноз</th><th>Факт</th><th>Дождь: прогноз</th><th>факт</th></tr>" + w.past.slice().reverse().map(p => `<tr><td>${esc(say(p.d, { weekday: "short", day: "numeric" }))}</td><td>${deg(p.hi)}</td><td>${deg(p.fact)}</td><td class="${p.rain === p.wet ? "" : "miss"}">${p.rain ? "да" : "нет"}</td><td>${p.wet ? "да" : "нет"}</td></tr>`).join("") : "";
-  $("msg").hidden = !stale; if (stale) $("msg").textContent = "Нет связи. Показаны данные от " + new Date(w.at).toLocaleString("ru", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) + ".";
-  $("out").hidden = false;
+  const days = daysOf(w); if (!days.length) throw new Error("прогноз устарел");
+  const fresh = !W || W.place.lat !== w.place.lat || W.place.lon !== w.place.lon; W = w;
+  const n = days[0], hr = nowHour(w.place.zone), wet = days.filter(d => d.kind === "rain" || d.kind === "snow"), most = days.reduce((a, d) => d.mm > a.mm ? d : a), shaky = days.reduce((a, d) => d.err > a.err ? d : a), rt = rainTime(n, hr), long = { weekday: "long", day: "numeric", month: "long" };
+  $("out").hidden = false; $("place").textContent = w.place.name; $("now").innerHTML = deg(n.hi) + `<sup>${off(n.err).replace("°", "")}</sup>`;
+  $("nowt").innerHTML = `<b>${cap(WORDS[n.kind])}</b>Максимум сегодня<br>Минимум ${deg(n.lo)}, порывы ${n.gust}\u00a0км/ч`;
+  $("verdict").textContent = (rt ? `${n.kind === "snow" ? "Снег" : "Дождь"} сегодня вероятнее всего с ${rt[0]} до ${rt[1]} часов. ` : wet.includes(n) ? "" : "Сегодня до вечера без заметных осадков. ")
+    + (wet.length ? `Больше всего осадков: ${say(most.d, long)}, около ${mm(most.mm)}. ` : "За пять дней заметных осадков не ждут. ") + `Меньше всего уверенности: ${say(shaky.d, long)}, ошибка до ${com(shaky.err)}°.`;
+  const open = fresh ? [] : [...document.querySelectorAll("#days details")].map(d => d.open);
+  $("days").innerHTML = days.map((d, i) => { const r = rainTime(d, i ? 0 : hr), rainy = d.kind === "rain" || d.kind === "snow";
+    return `<details${open[i] ? " open" : ""}><summary><span><b>${i ? cap(say(d.d, { weekday: "short" })) : "Сегодня"}</b><small>${say(d.d, { day: "numeric", month: "short" })}</small></span>${icon(d.kind, rainy ? "wet" : "")}<span><b>${d.mm >= .1 ? mm(d.mm) : "Сухо"}${r && rainy ? `, ${r[0]}–${r[1]} ч` : ""}</b><small>осадки: ${d.wet} из ${d.of}</small></span><span class="tm"><b>${deg(d.hi)}</b><small>${off(d.err)}</small></span></summary>
+    <div class="in">${hourly(d, i ? 0 : hr)}<table><tr><th>Источник</th><th>Макс.</th><th>Мин.</th><th>Осадки</th><th>Порывы</th></tr>${d.vals.map((v, k) => v ? `<tr><td>${MODELS[k][1]}</td><td>${deg(v.hi)}</td><td>${deg(v.lo)}</td><td>${mm(v.mm)}</td><td>${v.gust == null ? "нет" : Math.round(v.gust)}</td></tr>` : "").join("")}<tr class="sum"><td>Общий</td><td>${deg(d.hi)}</td><td>${deg(d.lo)}</td><td>${mm(d.mm)}</td><td>${d.gust}</td></tr></table></div></details>`; }).join("");
+  chart(); rank();
+  $("proof").textContent = w.n ? `Общий прогноз за день до даты: средняя ошибка ${off(w.err)}, дождь угадан ${w.rainOk} из ${w.n}. ` + (w.demo ? "Это пример." : w.station ? `Факт измерила станция DWD ${w.station}.` : "Станции рядом нет, вместо замеров взят расчёт ICON.") : "Прошлые прогнозы сейчас недоступны";
+  $("past").innerHTML = w.n ? "<tr><th>День</th><th>Обещали</th><th>Вышло</th><th>Дождь</th></tr>" + w.past.slice().reverse().map(p => `<tr><td>${cap(say(p.d, { weekday: "short", day: "numeric" }))}</td><td>${deg(p.hi)}</td><td>${deg(p.fact)}</td><td class="${p.rain === p.wet ? "" : "miss"}">${p.rain === p.wet ? (p.wet ? "был, угадан" : "не было") : p.wet ? "был, не ждали" : "ждали, не было"}</td></tr>`).join("") : "";
+  const time = new Date(w.at).toLocaleString("ru", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  $("upd").textContent = w.demo ? "" : "Обновлено " + time + ".";
+  if (w.demo) tell("Это пример: все цифры придуманы, чтобы показать приложение без сети", [["again", "Загрузить настоящие"]]); else if (stale) tell("Нет связи. Показан прогноз от " + time, [["again", "Повторить"]]); else $("msg").hidden = true;
+  chips();
 }
+const tell = (t, b = []) => { $("msg").hidden = false; $("msg").innerHTML = `<p>${esc(t)}</p>` + (b.length ? `<div>${b.map(([k, s], i) => `<button type="button" class="btn${i ? " b" : ""}" data-do="${k}">${s}</button>`).join("")}</div>` : ""); };
+const same = (a, b) => a.lat === b.lat && a.lon === b.lon;
+let here = store.get("place", HOME), saved = store.get("saved", [HOME]);
+function chips() { const on = saved.some(p => same(p, here)); $("saved").innerHTML = saved.map((p, i) => `<button type="button" class="chip" data-i="${i}" aria-current="${same(p, here)}">${esc(p.name)}</button>`).join(""); $("fav").className = "ib" + (on ? " on" : ""); $("fav").setAttribute("aria-label", on ? "Убрать из моих городов" : "Добавить в мои города"); $("fav").setAttribute("aria-pressed", on); }
 let run = 0;
-async function go(text) {
-  const me = ++run; $("msg").hidden = false; $("msg").textContent = "Собираю данные…";
+async function go(p) {
+  const me = ++run; here = p; store.set("place", p); chips(); $("sug").hidden = true; $("out").classList.add("load");
+  const old = store.get("last", {})[p.lat + "," + p.lon];
+  if (!W || !same(W.place, p)) { $("out").hidden = true; tell("Собираю пять прогнозов и замеры станции"); if (old) try { show(old); } catch (e) {} }
   try {
-    const w = await collect(await find(text)); if (me !== run) return;
-    show(w); try { localStorage.setItem(KEY, JSON.stringify({ text, w })); } catch (e) {}
+    const w = await collect(p); if (me !== run) return; show(w);
+    const last = store.get("last", {}); last[p.lat + "," + p.lon] = w; store.set("last", Object.fromEntries(Object.entries(last).sort((a, b) => b[1].at - a[1].at).slice(0, 5)));
   } catch (e) {
     if (me !== run) return;
-    let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch (x) {}
-    if (e.message === "нет места") { $("msg").textContent = "Город не найден. Попробуй другое название."; return; }
-    try { if (old?.text === text) { show(old.w, true); return; } } catch (x) {}
-    $("out").hidden = true; $("msg").textContent = /^HTTP/.test(e.message) ? "Сервис погоды ответил ошибкой: " + e.message
-      : /failed to fetch|load failed|network/i.test(e.message) ? "Страница не может связаться с сервисом погоды. Если она открыта в превью чата или в «Файлах», запросы там блокируются: открой её по ссылке в Safari или Chrome. Иначе проверь интернет. (" + e.message + ")"
-      : "Ошибка в приложении: " + e.message;
-  }
+    try { if (old) { show(old, true); return; } } catch (x) {} finally { $("out").classList.remove("load"); }
+    $("out").hidden = true; W = null;
+    if (/^HTTP/.test(e.message)) tell("Сервис погоды ответил ошибкой: " + e.message, [["again", "Повторить"], ["demo", "Показать пример"]]);
+    else if (/failed to fetch|load failed|network/i.test(e.message)) tell("Нет доступа к сервису погоды. В превью чата и в «Файлах» запросы блокируются: открой приложение по ссылке в Safari. Если это уже ссылка, проверь интернет (" + e.message + ")", [["again", "Повторить"], ["demo", "Показать пример"]]);
+    else tell("Ошибка в приложении: " + e.message, [["again", "Повторить"]]);
+  } finally { if (me === run) $("out").classList.remove("load"); }
 }
-let start = "Hattingen"; try { start = JSON.parse(localStorage.getItem(KEY))?.text || start; } catch (e) {}
-$("q").value = start;
-$("f").addEventListener("submit", e => { e.preventDefault(); $("q").blur(); go($("q").value); });
-go(start);
+for (const [id, n] of [["share", "share"], ["theme", "moon"], ["again", "again"], ["geo", "geo"], ["fav", "star"]]) $(id).innerHTML = icon(n);
+$("mag").outerHTML = icon("search");
+let wait, found = [], seek = 0;
+const list = () => { $("sug").hidden = false; $("sug").innerHTML = found.length ? found.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.area)}</small></button>`).join("") : `<button type="button" disabled>Город не найден</button>`; };
+const lookup = async (t, n) => { const me = ++seek; try { const r = await geocode(t, n); if (me !== seek) return false; found = r; return true; } catch (e) { return false; } };
+$("q").addEventListener("input", () => { clearTimeout(wait); seek++; const t = $("q").value.trim(); if (t.length < 2) { $("sug").hidden = true; return; } wait = setTimeout(async () => { if (await lookup(t, 5)) list(); }, 250); });
+const pick = p => { $("q").value = ""; $("q").blur(); go(p); };
+$("f").addEventListener("submit", async e => { e.preventDefault(); clearTimeout(wait); const t = $("q").value.trim(); if (!t) return; if (await lookup(t, 5)) found.length === 1 ? pick(found[0]) : list(); else tell("Поиск города недоступен. Проверь интернет", []); });
+$("sug").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) pick(found[b.dataset.i]); });
+document.addEventListener("click", e => { if (!e.target.closest("form")) $("sug").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("sug").hidden = true; });
+$("saved").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) go(saved[b.dataset.i]); });
+$("fav").addEventListener("click", () => { saved = saved.some(p => same(p, here)) ? saved.filter(p => !same(p, here)) : [...saved, here]; store.set("saved", saved); chips(); });
+$("geo").addEventListener("click", () => { if (!navigator.geolocation) return tell("Этот браузер не даёт местоположение. Введи город"); navigator.geolocation.getCurrentPosition(g => go({ lat: +g.coords.latitude.toFixed(2), lon: +g.coords.longitude.toFixed(2), name: "Моё место", zone: Intl.DateTimeFormat().resolvedOptions().timeZone }), () => tell("Местоположение недоступно. Разреши доступ в настройках браузера или введи город"), { timeout: 10000, maximumAge: 600000 }); });
+$("again").addEventListener("click", () => go(here));
+$("msg").addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (!b) return; if (b.dataset.do === "demo") { here = HOME; show(example()); } else go(here); });
+$("lead").addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (b) { lead = +b.dataset.l; rank(); } });
+$("chart").addEventListener("click", e => { const i = e.target.dataset?.day; if (i == null) return; const d = document.querySelectorAll("#days details")[i]; d.open = true; d.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); });
+const dark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light")) === "dark", bar = () => document.querySelector("[name=theme-color]").content = dark() ? "#141516" : "#f4f6f6";
+$("theme").addEventListener("click", () => { const t = dark() ? "light" : "dark"; document.documentElement.dataset.theme = t; try { localStorage.setItem("pogoda-theme", t); } catch (e) {} bar(); }); bar();
+$("share").addEventListener("click", async () => { if (!W || W.demo) return; const text = W.place.name + "\n" + daysOf(W).map(d => `${cap(say(d.d, { weekday: "short", day: "numeric" }))}: ${deg(d.hi)}, ${WORDS[d.kind]}${d.mm >= .1 ? ", " + mm(d.mm) : ""}`).join("\n"); try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $("share").setAttribute("aria-label", "Скопировано"); tell("Прогноз скопирован"); setTimeout(() => $("msg").hidden = true, 2500); } } catch (e) {} });
+let rs; addEventListener("resize", () => { clearTimeout(rs); rs = setTimeout(() => { if (W && !$("out").hidden) chart(); }, 120); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && W && !W.demo && Date.now() - W.at > 1800000) go(here); });
+go(here);
 </script>
 </body>
 </html>
